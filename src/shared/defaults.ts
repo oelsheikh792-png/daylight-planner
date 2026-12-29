@@ -17,7 +17,7 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function createDefaultVault(name = 'Friend', cityInfo?: {
+export function createDefaultVault(name = 'Qamar El Sheikh', cityInfo?: {
   city: string;
   country: string;
   lat: number;
@@ -25,12 +25,12 @@ export function createDefaultVault(name = 'Friend', cityInfo?: {
   method: number;
 }): VaultData {
   const today = todayKey();
-  const city = cityInfo ?? { city: 'Cairo', country: 'Egypt', lat: 30.0444, lon: 31.2357, method: 5 };
+  const city = cityInfo ?? { city: 'Zagazig', country: 'Sharqia, Egypt', lat: 30.5877, lon: 31.5020, method: 5 };
 
   return {
     schemaVersion: 1,
     profile: {
-      name: name.trim() || 'Friend',
+      name: name.trim() || 'Qamar El Sheikh',
       city: city.city,
       country: city.country,
       latitude: city.lat,

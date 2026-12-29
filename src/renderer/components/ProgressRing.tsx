@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { AnimatedNumber } from './MotionPrimitives';
 
 interface ProgressRingProps {
   percent: number;
@@ -47,8 +48,8 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="tabular font-bold text-xl leading-none" style={{ color: 'var(--ink-primary)' }}>
-          {clamped}%
+        <span className="font-bold text-xl leading-none" style={{ color: 'var(--ink-primary)' }}>
+          <AnimatedNumber value={clamped} suffix="%" />
         </span>
         {label && (
           <span className="text-[10px] font-medium mt-1 uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>

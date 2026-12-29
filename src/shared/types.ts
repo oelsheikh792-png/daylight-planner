@@ -22,8 +22,9 @@ export type AnimationLevel = 'full' | 'subtle' | 'off';
 export type NavTab =
   | 'today'
   | 'week'
-  | 'health'
+  | 'exams'
   | 'courses'
+  | 'health'
   | 'quran'
   | 'football'
   | 'notes'
@@ -234,6 +235,8 @@ export interface ExamItem {
   topics: ExamTopic[];
   completed: boolean;
   notes?: string;
+  studyMinutes?: number;
+  confidence?: 1 | 2 | 3;
 }
 
 export type HifzStage = 'sabaq' | 'sabqi' | 'manzil';

@@ -156,10 +156,13 @@ export const LEAGUE_CATALOG = [
 ] as const;
 
 export const CITY_PRESETS = [
+  { city: 'Zagazig', country: 'Sharqia, Egypt', lat: 30.5877, lon: 31.5020, method: 5 },
   { city: 'Cairo', country: 'Egypt', lat: 30.0444, lon: 31.2357, method: 5 },
   { city: 'Alexandria', country: 'Egypt', lat: 31.2001, lon: 29.9187, method: 5 },
   { city: 'Giza', country: 'Egypt', lat: 30.0131, lon: 31.2089, method: 5 },
   { city: 'Mansoura', country: 'Egypt', lat: 31.0409, lon: 31.3785, method: 5 },
+  { city: 'Tanta', country: 'Egypt', lat: 30.7865, lon: 31.0004, method: 5 },
+  { city: 'Ismailia', country: 'Egypt', lat: 30.5965, lon: 32.2715, method: 5 },
   { city: 'Riyadh', country: 'Saudi Arabia', lat: 24.7136, lon: 46.6753, method: 4 },
   { city: 'Jeddah', country: 'Saudi Arabia', lat: 21.4858, lon: 39.1925, method: 4 },
   { city: 'Dubai', country: 'UAE', lat: 25.2048, lon: 55.2708, method: 16 },

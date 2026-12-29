@@ -44,6 +44,7 @@ import { getSurah } from '@shared/surahs';
 import { ProgressRing } from '../components/ProgressRing';
 import { WaterWidget } from '../components/WaterWidget';
 import { PrayerStrip } from '../components/PrayerStrip';
+import { BurstCheck, ShimmerButton, StaggerCard, StaggerPage } from '../components/MotionPrimitives';
 import { formatTemp, weatherLabel } from '../utils/weather';
 
 interface TodayViewProps {
@@ -285,15 +286,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const greetWord = t.greeting[getGreetingKey(now.getHours())];
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -6 }}
-      transition={{ duration: 0.22 }}
-      className="max-w-[1440px] mx-auto px-4 pb-8 pt-2 space-y-4"
-    >
+    <StaggerPage className="max-w-[1440px] mx-auto px-4 pb-8 pt-3 space-y-4">
       {/* Hero Banner: Editorial Greeting + Date + Weather + Daily Score Ring */}
-      <div className="glass-card p-5 flex flex-wrap items-center justify-between gap-4">
+      <StaggerCard className="glass-card p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] tabular">
@@ -365,7 +360,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             label={t.today.dailyScore}
           />
         </div>
-      </div>
+      </StaggerCard>
 
       {/* Slim Prayer Strip */}
       <PrayerStrip
@@ -399,14 +394,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
             onChange={(e) => setBrainDump(e.target.value)}
           />
         </div>
-        <button
+        <ShimmerButton
           type="submit"
-          className="px-4 py-2 rounded-full text-xs font-semibold text-white flex items-center gap-1.5 shadow-sm hover:opacity-95 active:scale-95 transition shrink-0"
-          style={{ background: 'var(--accent)' }}
+          className="px-4 py-2 rounded-full text-xs font-semibold text-white shadow-sm shrink-0"
         >
           <span>{t.today.routeIt}</span>
           <Send className="w-3.5 h-3.5" />
-        </button>
+        </ShimmerButton>
       </form>
 
       {/* Main Bento Grid */}
@@ -429,63 +423,54 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   {t.today.topThree}
                 </div>
                 <div className="space-y-1.5">
-                  {topThree.map((tk) => (
-                    <button
-                      key={tk.id}
-                      onClick={() =>
-                        onUpdate((prev) => ({
-                          ...prev,
-                          tasks: prev.tasks.map((x) =>
-                            x.id === tk.id ? { ...x, completed: !x.completed } : x
-                          ),
-                        }))
-                      }
-                      className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-start transition"
-                    >
-                      <span
-                        className={`w-4.5 h-4.5 rounded-full shrink-0 border flex items-center justify-center transition ${
-                          tk.completed ? 'border-transparent text-white' : 'border-slate-400/50'
-                        }`}
-                        style={tk.completed ? { background: 'var(--accent)' } : undefined}
+                  {topThree.map((tk) => {
+                    const toggle = () =>
+                      onUpdate((prev) => ({
+                        ...prev,
+                        tasks: prev.tasks.map((x) =>
+                          x.id === tk.id ? { ...x, completed: !x.completed } : x
+                        ),
+                      }));
+                    return (
+                      <div
+                        key={tk.id}
+                        onClick={toggle}
+                        className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-start transition cursor-pointer"
                       >
-                        {tk.completed && <Check className="w-3 h-3" strokeWidth={3} />}
-                      </span>
-                      <span className={`text-sm font-medium ${tk.completed ? 'line-through opacity-55' : ''}`}>
-                        {tk.title}
-                      </span>
-                    </button>
-                  ))}
+                        <BurstCheck checked={tk.completed} onToggle={toggle} ariaLabel={tk.title} />
+                        <span className={`text-sm font-medium ${tk.completed ? 'line-through opacity-55' : ''}`}>
+                          {tk.title}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
             {otherTasks.length > 0 && (
               <div className="space-y-1 mb-3">
-                {otherTasks.map((tk) => (
-                  <button
-                    key={tk.id}
-                    onClick={() =>
-                      onUpdate((prev) => ({
-                        ...prev,
-                        tasks: prev.tasks.map((x) =>
-                          x.id === tk.id ? { ...x, completed: !x.completed } : x
-                        ),
-                      }))
-                    }
-                    className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[var(--surface-subtle)] text-start transition"
-                  >
-                    <span
-                      className={`w-4 h-4 rounded-full shrink-0 border flex items-center justify-center ${
-                        tk.completed ? 'border-transparent bg-emerald-500 text-white' : 'border-slate-400/50'
-                      }`}
+                {otherTasks.map((tk) => {
+                  const toggleTask = () =>
+                    onUpdate((prev) => ({
+                      ...prev,
+                      tasks: prev.tasks.map((x) =>
+                        x.id === tk.id ? { ...x, completed: !x.completed } : x
+                      ),
+                    }));
+                  return (
+                    <div
+                      key={tk.id}
+                      onClick={toggleTask}
+                      className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-[var(--surface-subtle)] text-start transition cursor-pointer"
                     >
-                      {tk.completed && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-                    </span>
-                    <span className={`text-xs ${tk.completed ? 'line-through opacity-55' : ''}`}>
-                      {tk.title}
-                    </span>
-                  </button>
-                ))}
+                      <BurstCheck checked={tk.completed} size="sm" color="#10b981" onToggle={toggleTask} />
+                      <span className={`text-xs ${tk.completed ? 'line-through opacity-55' : ''}`}>
+                        {tk.title}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -525,7 +510,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
 
             {nextExam ? (
-              <div className="p-3 rounded-xl bg-amber-500/12 border border-amber-500/25 mb-3 flex items-center justify-between gap-2">
+              <button
+                onClick={() => onNavigate('exams')}
+                className="w-full text-start p-3 rounded-xl bg-amber-500/12 border border-amber-500/25 hover:bg-amber-500/18 mb-3 flex items-center justify-between gap-2 transition"
+              >
                 <div>
                   <div className="text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
                     {t.today.nextExam}
@@ -543,7 +531,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                     {daysToNextExam === 1 ? t.common.day : t.common.days}
                   </div>
                 </div>
-              </div>
+              </button>
             ) : (
               <p className="text-xs mb-2.5" style={{ color: 'var(--ink-muted)' }}>
                 {t.today.noUpcomingExams}
@@ -650,32 +638,33 @@ export const TodayView: React.FC<TodayViewProps> = ({
               {vault.habits.map((h) => {
                 const done = Boolean(h.history[today]);
                 const streak = computeStreak(h.history, today);
+                const toggleHabit = () =>
+                  onUpdate((prev) => ({
+                    ...prev,
+                    habits: prev.habits.map((x) =>
+                      x.id === h.id
+                        ? { ...x, history: { ...x.history, [today]: !x.history[today] } }
+                        : x
+                    ),
+                  }));
                 return (
-                  <button
+                  <motion.div
                     key={h.id}
-                    onClick={() =>
-                      onUpdate((prev) => ({
-                        ...prev,
-                        habits: prev.habits.map((x) =>
-                          x.id === h.id
-                            ? { ...x, history: { ...x.history, [today]: !x.history[today] } }
-                            : x
-                        ),
-                      }))
-                    }
-                    className={`habit-${h.color} border rounded-2xl p-3 text-start transition active:scale-[0.98] hover:shadow-sm`}
+                    whileHover={{ y: -2, scale: 1.01 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={toggleHabit}
+                    className={`habit-${h.color} border rounded-2xl p-3 text-start transition hover:shadow-sm cursor-pointer`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-xs font-semibold leading-snug">
                         {isAr && h.titleAr ? h.titleAr : h.title}
                       </span>
-                      <span
-                        className={`w-5 h-5 rounded-full shrink-0 border flex items-center justify-center transition ${
-                          done ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-500/40 bg-white/40 dark:bg-black/20'
-                        }`}
-                      >
-                        {done && <Check className="w-3 h-3" strokeWidth={3} />}
-                      </span>
+                      <BurstCheck
+                        checked={done}
+                        onToggle={toggleHabit}
+                        color="#0f172a"
+                        ariaLabel={h.title}
+                      />
                     </div>
                     <div className="flex items-center justify-between mt-2.5">
                       <div className="flex gap-1">
@@ -693,7 +682,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       </div>
                       <span className="tabular text-[10px] font-bold opacity-75">{streak}d</span>
                     </div>
-                  </button>
+                  </motion.div>
                 );
               })}
             </div>
@@ -721,39 +710,33 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 todaysSupplements.map((sup) => {
                   const taken = Boolean(sup.logs[today]);
                   const lowStock = sup.stock !== null && sup.stock <= sup.lowStockThreshold;
+                  const toggleSup = () =>
+                    onUpdate((prev) => ({
+                      ...prev,
+                      supplements: prev.supplements.map((x) => {
+                        if (x.id !== sup.id) return x;
+                        const nextTaken = !x.logs[today];
+                        const nextStock =
+                          x.stock === null ? null : Math.max(0, x.stock + (nextTaken ? -1 : 1));
+                        return {
+                          ...x,
+                          stock: nextStock,
+                          logs: { ...x.logs, [today]: nextTaken },
+                        };
+                      }),
+                    }));
                   return (
-                    <button
+                    <div
                       key={sup.id}
-                      onClick={() =>
-                        onUpdate((prev) => ({
-                          ...prev,
-                          supplements: prev.supplements.map((x) => {
-                            if (x.id !== sup.id) return x;
-                            const nextTaken = !x.logs[today];
-                            const nextStock =
-                              x.stock === null ? null : Math.max(0, x.stock + (nextTaken ? -1 : 1));
-                            return {
-                              ...x,
-                              stock: nextStock,
-                              logs: { ...x.logs, [today]: nextTaken },
-                            };
-                          }),
-                        }))
-                      }
-                      className={`w-full flex items-center justify-between p-2 rounded-xl border transition ${
+                      onClick={toggleSup}
+                      className={`w-full flex items-center justify-between p-2 rounded-xl border transition cursor-pointer ${
                         taken
                           ? 'bg-emerald-500/12 border-emerald-500/30'
                           : 'bg-[var(--surface-subtle)] border-transparent hover:bg-[var(--surface-hover)]'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-4.5 h-4.5 rounded-full shrink-0 border flex items-center justify-center ${
-                            taken ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400/50'
-                          }`}
-                        >
-                          {taken && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-                        </span>
+                        <BurstCheck checked={taken} size="sm" color="#10b981" onToggle={toggleSup} />
                         <div className="text-start min-w-0">
                           <div className={`text-xs font-semibold truncate ${taken ? 'line-through opacity-70' : ''}`}>
                             {sup.name}
@@ -771,7 +754,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       <span className="tabular text-[11px] font-medium shrink-0" style={{ color: 'var(--ink-muted)' }}>
                         {sup.time}
                       </span>
-                    </button>
+                    </div>
                   );
                 })
               )}
@@ -954,6 +937,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </div>
         </div>
       </div>
-    </motion.div>
+    </StaggerPage>
   );
 };

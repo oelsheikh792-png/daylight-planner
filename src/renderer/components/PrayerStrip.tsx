@@ -1,7 +1,8 @@
 import React from 'react';
-import { Check, Compass } from 'lucide-react';
+import { Compass } from 'lucide-react';
 import type { Language, PrayerName, PrayerTimesData } from '@shared/types';
 import { getT } from '@shared/i18n';
+import { BurstCheck } from './MotionPrimitives';
 
 interface PrayerStripProps {
   prayers: PrayerTimesData | null;
@@ -89,10 +90,10 @@ export const PrayerStrip: React.FC<PrayerStripProps> = ({
           const isNext = next?.name === name;
           const time = prayers?.timings[name] ?? '--:--';
           return (
-            <button
+            <div
               key={name}
               onClick={() => onToggle(name)}
-              className={`px-3 py-1.5 rounded-xl border text-center transition active:scale-95 flex items-center gap-2 ${
+              className={`px-3 py-1.5 rounded-xl border text-center transition active:scale-95 flex items-center gap-2 cursor-pointer ${
                 done
                   ? 'bg-emerald-500/18 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
                   : isNext
@@ -100,20 +101,20 @@ export const PrayerStrip: React.FC<PrayerStripProps> = ({
                   : 'border-transparent bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)]'
               }`}
             >
-              <span
-                className={`w-4 h-4 rounded-full flex items-center justify-center border ${
-                  done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-400/50'
-                }`}
-              >
-                {done && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-              </span>
+              <BurstCheck
+                checked={done}
+                size="sm"
+                color="#10b981"
+                onToggle={() => onToggle(name)}
+                ariaLabel={t.prayers[name]}
+              />
               <div className="leading-tight text-start">
                 <div className="text-[11px] font-semibold">{t.prayers[name]}</div>
                 <div className="tabular text-[10px]" style={{ color: done ? undefined : 'var(--ink-muted)' }}>
                   {prayers ? formatClock(time, timeFormat) : '--:--'}
                 </div>
               </div>
-            </button>
+            </div>
           );
         })}
       </div>

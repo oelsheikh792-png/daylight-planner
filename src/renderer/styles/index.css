@@ -165,9 +165,39 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .water-wave,
-  .water-wave-slow {
+  .water-wave-slow,
+  .btn-shimmer::after {
     animation: none;
   }
+}
+
+/* Shimmer sweep on primary buttons for tactile energy */
+.btn-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.32) 50%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+
+.btn-shimmer:hover::after {
+  transform: translateX(120%);
+}
+
+/* Soft glass card hover lift + subtle glow border */
+.glass-card:hover {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+.dark .glass-card:hover {
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 /* Draggable region for frameless quick-note window */

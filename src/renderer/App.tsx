@@ -14,10 +14,11 @@ import { ACCENT_PALETTES, SEASON_THEMES, resolveSeason } from '@shared/themes';
 import { todayKey } from '@shared/defaults';
 import { getWallpaperUrl } from './utils/wallpapers';
 import { AmbientCanvas } from './components/AmbientCanvas';
-import { TopNav } from './components/TopNav';
+import { Sidebar } from './components/Sidebar';
 import { AuthScreen } from './components/AuthScreen';
 import { TodayView } from './views/TodayView';
 import { WeekCalendarView } from './views/WeekCalendarView';
+import { ExamsView } from './views/ExamsView';
 import { HealthView } from './views/HealthView';
 import { CoursesExamsView } from './views/CoursesExamsView';
 import { QuranHifzView } from './views/QuranHifzView';
@@ -227,8 +228,10 @@ export const App: React.FC = () => {
           }}
         />
       ) : (
-        <>
-          <TopNav
+        <div className="relative z-10 flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+          <Sidebar
+            profileName={vault.profile.name}
+            city={vault.profile.city}
             activeTab={activeTab}
             onSelect={setActiveTab}
             themeMode={themeMode}
@@ -236,11 +239,13 @@ export const App: React.FC = () => {
             language={language}
             onToggleLanguage={toggleLanguage}
             seasonBadge={language === 'ar' ? seasonMeta.badgeAr : seasonMeta.badgeEn}
+            upcomingExamsCount={vault.exams.filter((e) => !e.completed && e.date >= todayKey()).length}
+            hifzDueCount={vault.quran.hifzItems.filter((h) => h.dueDate <= todayKey()).length}
             onOpenQuickNote={() => window.daylight.app.openQuickNote()}
             onLock={() => window.daylight.auth.lock()}
           />
 
-          <main className="relative z-10 flex-1 scroll-area">
+          <main className="relative z-10 flex-1 scroll-area min-w-0">
             <AnimatePresence mode="wait">
               {activeTab === 'today' && (
                 <TodayView
@@ -257,6 +262,9 @@ export const App: React.FC = () => {
               )}
               {activeTab === 'week' && (
                 <WeekCalendarView key="week" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'exams' && (
+                <ExamsView key="exams" vault={vault} onUpdate={updateVault} />
               )}
               {activeTab === 'health' && (
                 <HealthView key="health" vault={vault} onUpdate={updateVault} />
@@ -293,7 +301,7 @@ export const App: React.FC = () => {
               )}
             </AnimatePresence>
           </main>
-        </>
+        </div>
       )}
     </div>
   );

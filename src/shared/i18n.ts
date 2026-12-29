@@ -2,15 +2,22 @@ import type { Language } from './types';
 
 export const TRANSLATIONS = {
   en: {
-    appName: 'Daylight',
+    appName: 'Personal Planner',
+    navGroups: {
+      daily: 'Daily',
+      study: 'Study',
+      wellness: 'Life & Wellness',
+      workspace: 'Workspace',
+    },
     nav: {
       today: 'Today',
       week: 'Week & Cal',
-      health: 'Health',
+      exams: 'Finals & Exams',
       courses: 'Courses',
-      quran: 'Quran',
+      health: 'Health & Gym',
+      quran: 'Quran & Hifz',
       football: 'Football',
-      notes: 'Notes',
+      notes: 'Notes & Pop-ups',
       settings: 'Settings',
     },
     greeting: {
@@ -245,15 +252,22 @@ export const TRANSLATIONS = {
     },
   },
   ar: {
-    appName: 'داي لايت',
+    appName: 'المخطط الشخصي',
+    navGroups: {
+      daily: 'يومي',
+      study: 'الدراسة',
+      wellness: 'الصحة والحياة',
+      workspace: 'مساحة العمل',
+    },
     nav: {
       today: 'اليوم',
       week: 'الأسبوع والتقويم',
-      health: 'الصحة',
-      courses: 'المواد',
-      quran: 'القرآن',
-      football: 'الكرة',
-      notes: 'الملاحظات',
+      exams: 'الفاينال والامتحانات',
+      courses: 'المواد الدراسية',
+      health: 'الصحة والجيم',
+      quran: 'القرآن والحفظ',
+      football: 'كرة القدم',
+      notes: 'الملاحظات والبوب أب',
       settings: 'الإعدادات',
     },
     greeting: {

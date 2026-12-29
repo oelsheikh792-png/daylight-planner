@@ -182,16 +182,26 @@ export const AmbientCanvas: React.FC<AmbientCanvasProps> = ({
           ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
         } else if (mode === 'sparkles') {
-          const glow = 0.4 + 0.6 * Math.sin(t * 2.6 + p.phase);
+          const glow = 0.45 + 0.55 * Math.sin(t * 2.6 + p.phase);
+          ctx.shadowBlur = 12;
+          ctx.shadowColor = p.color;
           ctx.globalAlpha = p.alpha * glow;
           ctx.beginPath();
           ctx.arc(0, 0, p.size, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
         } else {
-          ctx.globalAlpha = p.alpha;
+          if (p.color === '#fcd34d') {
+            ctx.shadowBlur = 14;
+            ctx.shadowColor = '#f59e0b';
+            ctx.globalAlpha = p.alpha * (0.65 + 0.35 * Math.sin(t * 2.4 + p.phase));
+          } else {
+            ctx.globalAlpha = p.alpha;
+          }
           ctx.beginPath();
           ctx.arc(0, 0, p.size, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
         }
         ctx.restore();
       }

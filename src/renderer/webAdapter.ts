@@ -14,11 +14,17 @@ import type {
 import { createDefaultVault, offsetDateKey, todayKey, uid } from '../shared/defaults';
 import { LEAGUE_CATALOG } from '../shared/themes';
 
-const STORAGE_VAULT = 'daylight_web_demo_vault_v1';
-const STORAGE_SNAPS = 'daylight_web_demo_snaps_v1';
+const STORAGE_VAULT = 'daylight_web_demo_vault_v2';
+const STORAGE_SNAPS = 'daylight_web_demo_snaps_v2';
 
 function createSeededDemoVault(): VaultData {
-  const v = createDefaultVault('Alex');
+  const v = createDefaultVault('Qamar El Sheikh', {
+    city: 'Zagazig',
+    country: 'Sharqia, Egypt',
+    lat: 30.5877,
+    lon: 31.5020,
+    method: 5,
+  });
   const today = todayKey();
   v.tasks = [
     { id: uid('t'), title: 'Finish Algorithms problem set', completed: true, isTopThree: true, date: today, category: 'study', priority: 'high', createdAt: Date.now() },
@@ -79,19 +85,38 @@ function createSeededDemoVault(): VaultData {
     {
       id: uid('e'),
       courseId: v.courses[0].id,
-      title: 'CS201 Midterm Exam',
-      type: 'midterm',
-      date: offsetDateKey(6),
+      title: 'Sample Final #1 (replace with yours)',
+      type: 'final',
+      date: offsetDateKey(5),
       startTime: '09:30',
-      endTime: '11:30',
-      room: 'Main Hall A',
+      endTime: '12:00',
+      room: 'Hall A',
       seat: 'Row 4 · #12',
       topics: [
-        { id: uid('tp'), text: 'Trees & Heaps', done: true },
-        { id: uid('tp'), text: 'Graphs (BFS / DFS)', done: false },
-        { id: uid('tp'), text: 'Dynamic Programming basics', done: false },
+        { id: uid('tp'), text: 'Chapter 1–3 Summary', done: true },
+        { id: uid('tp'), text: 'Past exam solutions', done: false },
+        { id: uid('tp'), text: 'Key formulas & proofs', done: false },
       ],
       completed: false,
+      studyMinutes: 90,
+      confidence: 2,
+    },
+    {
+      id: uid('e2'),
+      courseId: v.courses[1].id,
+      title: 'Sample Final #2 (send schedule to load)',
+      type: 'final',
+      date: offsetDateKey(9),
+      startTime: '12:00',
+      endTime: '14:30',
+      room: 'Hall B',
+      topics: [
+        { id: uid('tp2'), text: 'Practice sheet 1', done: false },
+        { id: uid('tp2'), text: 'Practice sheet 2', done: false },
+      ],
+      completed: false,
+      studyMinutes: 30,
+      confidence: 1,
     },
   ];
   v.prayerLogs = { [today]: { Fajr: true, Dhuhr: true } };
