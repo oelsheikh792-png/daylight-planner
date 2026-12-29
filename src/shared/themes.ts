@@ -147,9 +147,11 @@ export const LEAGUE_CATALOG = [
   { slug: 'ger.1', name: 'Bundesliga', nameAr: 'الدوري الألماني', region: 'EU', big: true },
   { slug: 'fra.1', name: 'Ligue 1', nameAr: 'الدوري الفرنسي', region: 'EU', big: false },
   { slug: 'uefa.europa', name: 'Europa League', nameAr: 'الدوري الأوروبي', region: 'EU', big: false },
-  { slug: 'egy.1', name: 'Egyptian Premier League', nameAr: 'الدوري المصري الممتاز', region: 'ARAB', big: true },
   { slug: 'caf.champions', name: 'CAF Champions League', nameAr: 'دوري أبطال إفريقيا', region: 'ARAB', big: true },
+  { slug: 'caf.confed', name: 'CAF Confederation Cup', nameAr: 'الكونفيدرالية الإفريقية', region: 'ARAB', big: true },
+  { slug: 'caf.nations', name: 'Africa Cup of Nations', nameAr: 'كأس أمم إفريقيا', region: 'ARAB', big: true },
   { slug: 'ksa.1', name: 'Saudi Pro League', nameAr: 'دوري روشن السعودي', region: 'ARAB', big: false },
+  { slug: 'afc.champions', name: 'AFC Champions League', nameAr: 'دوري أبطال آسيا', region: 'ARAB', big: false },
   { slug: 'fifa.world', name: 'International / FIFA', nameAr: 'البطولات الدولية', region: 'INTL', big: true },
 ] as const;
 

@@ -22,7 +22,7 @@ A personal, encrypted, always-running Windows desktop planner combining a sleek 
   - **Health & Training**: weekly gym split, workout logger with rest timer, water & sleep charts, vitamins/supplements/medications manager (with stock alerts & reminders), and custom extra daily trackers
   - **Courses & Exams**: course schedules, attendance tracker (`+P` / `+A`), exam schedule with revision topics checklist & live countdowns
   - **Quran & Hifz**: daily Wird (604-page tracker), SM-2 spaced repetition memorization (`Sabaq` / `Sabqi` / `Manzil`) with repetition counter, full offline 114-surah catalog, and cached bilingual Surah reader
-  - **Football Matchday**: live fixtures from European leagues, UEFA Champions League, Egyptian Premier League, CAF Champions League, and Saudi Pro League (with favorite clubs & Big Matches filter)
+  - **Football Matchday**: live fixtures from European leagues, UEFA Champions League, CAF Champions League, CAF Confederation Cup, AFCON, Saudi Pro League, AFC Champions League, and FIFA international matches (with favorite clubs & Big Matches filter)
 
 ## Scripts
 
