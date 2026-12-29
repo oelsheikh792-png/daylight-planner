@@ -17,6 +17,66 @@ import { CITY_PRESETS, DEFAULT_MODULES, LEAGUE_CATALOG } from '../shared/themes'
 import { supabase } from './supabaseClient';
 
 const CACHE_PREFIX = 'daylight_cloud_cache_';
+const GUEST_ACTIVE_KEY = 'daylight_guest_active_v1';
+const GUEST_VAULT_KEY = 'daylight_guest_vault_v1';
+const GUEST_SNAPS_KEY = 'daylight_guest_snaps_v1';
+
+let isGuestActive = false;
+try { isGuestActive = localStorage.getItem(GUEST_ACTIVE_KEY) === '1'; } catch { /* ignore */ }
+
+function readGuestVault(): VaultData {
+  try {
+    const raw = localStorage.getItem(GUEST_VAULT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as VaultData;
+      parsed.settings.modules = { ...DEFAULT_MODULES, ...(parsed.settings.modules ?? {}) };
+      return parsed;
+    }
+  } catch { /* ignore */ }
+  const seeded = createDefaultVault('Omar El Sheikh', CITY_PRESETS[0]);
+  try { localStorage.setItem(GUEST_VAULT_KEY, JSON.stringify(seeded)); } catch { /* ignore */ }
+  return seeded;
+}
+
+function writeGuestVault(v: VaultData): VaultData {
+  const next = { ...v, updatedAt: Date.now() };
+  try { localStorage.setItem(GUEST_VAULT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return next;
+}
+
+interface GuestSnap { meta: SnapshotMeta; data: VaultData; }
+function readGuestSnaps(): GuestSnap[] {
+  try {
+    const raw = localStorage.getItem(GUEST_SNAPS_KEY);
+    if (raw) return JSON.parse(raw) as GuestSnap[];
+  } catch { /* ignore */ }
+  return [];
+}
+function saveGuestSnap(label: string, reason: SnapshotMeta['reason'], data: VaultData): SnapshotMeta {
+  const serialized = JSON.stringify(data);
+  const meta: SnapshotMeta = {
+    id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    label: label || 'Guest backup',
+    reason,
+    createdAt: Date.now(),
+    sizeBytes: serialized.length,
+    checksum: `guest-${serialized.length.toString(16)}`,
+    counts: computeCounts(data),
+  };
+  const next = [{ meta, data }, ...readGuestSnaps()].slice(0, 20);
+  try { localStorage.setItem(GUEST_SNAPS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  return meta;
+}
+
+export async function enterGuestMode(): Promise<VaultData> {
+  isGuestActive = true;
+  try { localStorage.setItem(GUEST_ACTIVE_KEY, '1'); } catch { /* ignore */ }
+  const v = readGuestVault();
+  if (readGuestSnaps().length === 0) {
+    saveGuestSnap('Initial Guest Snapshot', 'setup', v);
+  }
+  return v;
+}
 
 function cacheVault(userId: string, v: VaultData) {
   try { localStorage.setItem(`${CACHE_PREFIX}${userId}`, JSON.stringify(v)); } catch { /* ignore */ }
@@ -50,6 +110,8 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export async function signInCloud(email: string, password: string): Promise<VaultData> {
+  isGuestActive = false;
+  try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   if (!data.user) throw new Error('No user returned.');
@@ -80,6 +142,8 @@ export async function signUpCloud(payload: {
   if (!data.session || !data.user) {
     return { needsEmailConfirm: true };
   }
+  isGuestActive = false;
+  try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
   const initial = createDefaultVault(payload.name, city);
   initial.settings.modules = { ...DEFAULT_MODULES, ...payload.modules };
   await saveVaultRow(data.user.id, initial);
@@ -231,6 +295,9 @@ export function installWebDemoAdapterIfNeeded(): void {
   const api: DaylightAPI = {
     auth: {
       status: async () => {
+        if (isGuestActive) {
+          return makeAuthStatus(true);
+        }
         const { data } = await supabase.auth.getSession();
         const userId = data.session?.user?.id ?? null;
         if (userId) {
@@ -243,6 +310,13 @@ export function installWebDemoAdapterIfNeeded(): void {
       unlockPassword: async () => { throw new Error('Use Sign In form.'); },
       unlockPin: async () => { throw new Error('Use Email & Password.'); },
       lock: async () => {
+        if (isGuestActive) {
+          isGuestActive = false;
+          try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
+          const s = makeAuthStatus(false);
+          lockListeners.forEach((cb) => cb(s));
+          return s;
+        }
         if (realtimeChannel) {
           await supabase.removeChannel(realtimeChannel).catch(() => {});
           realtimeChannel = null;
@@ -254,6 +328,7 @@ export function installWebDemoAdapterIfNeeded(): void {
         return s;
       },
       changePassword: async (_cur, next) => {
+        if (isGuestActive) throw new Error('Sign in with an account to change password.');
         const { error } = await supabase.auth.updateUser({ password: next });
         if (error) throw error;
         return true;
@@ -262,6 +337,7 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     vault: {
       get: async () => {
+        if (isGuestActive) return readGuestVault();
         const { data } = await supabase.auth.getSession();
         if (!data.session?.user) throw new Error('Not signed in.');
         const uid = data.session.user.id;
@@ -271,6 +347,7 @@ export function installWebDemoAdapterIfNeeded(): void {
         return v;
       },
       save: async (v) => {
+        if (isGuestActive) return writeGuestVault(v);
         const uid = await requireUserId();
         latestLocalUpdatedAt = Date.now();
         const saved = await saveVaultRow(uid, { ...v, updatedAt: latestLocalUpdatedAt });
@@ -281,6 +358,7 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     snapshots: {
       list: async () => {
+        if (isGuestActive) return readGuestSnaps().map((s) => s.meta);
         const uid = await requireUserId();
         const { data, error } = await supabase
           .from('planner_snapshots')
@@ -300,11 +378,21 @@ export function installWebDemoAdapterIfNeeded(): void {
         }));
       },
       create: async (label) => {
+        if (isGuestActive) return saveGuestSnap(label, 'manual', readGuestVault());
         const uid = await requireUserId();
         const current = await ensureAndLoadVault(uid);
         return createCloudSnapshot(uid, label, 'manual', current);
       },
       restore: async (id) => {
+        if (isGuestActive) {
+          const snaps = readGuestSnaps();
+          const found = snaps.find((s) => s.meta.id === id);
+          if (!found) throw new Error('Snapshot not found.');
+          saveGuestSnap('Auto safety backup before restore', 'pre-restore', readGuestVault());
+          const saved = writeGuestVault(found.data);
+          updateListeners.forEach((cb) => cb(saved));
+          return { vault: saved, snapshots: readGuestSnaps().map((s) => s.meta) };
+        }
         const uid = await requireUserId();
         const current = await ensureAndLoadVault(uid);
         await createCloudSnapshot(uid, 'Auto safety backup before restore', 'pre-restore', current);
@@ -322,6 +410,11 @@ export function installWebDemoAdapterIfNeeded(): void {
         return { vault: restored, snapshots: list };
       },
       remove: async (id) => {
+        if (isGuestActive) {
+          const next = readGuestSnaps().filter((s) => s.meta.id !== id);
+          try { localStorage.setItem(GUEST_SNAPS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+          return next.map((s) => s.meta);
+        }
         const uid = await requireUserId();
         await supabase.from('planner_snapshots').delete().eq('user_id', uid).eq('id', id);
         return api.snapshots.list();
@@ -335,8 +428,7 @@ export function installWebDemoAdapterIfNeeded(): void {
         return { canceled: true };
       },
       exportJson: async () => {
-        const uid = await requireUserId();
-        const v = await ensureAndLoadVault(uid);
+        const v = isGuestActive ? readGuestVault() : await ensureAndLoadVault(await requireUserId());
         const blob = new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');

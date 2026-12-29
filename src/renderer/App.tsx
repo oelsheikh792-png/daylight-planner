@@ -17,7 +17,7 @@ import { AmbientCanvas } from './components/AmbientCanvas';
 import { Sidebar } from './components/Sidebar';
 import { AuthScreen } from './components/AuthScreen';
 import { CloudAuthScreen } from './components/CloudAuthScreen';
-import { signInCloud, signUpCloud } from './webAdapter';
+import { enterGuestMode, signInCloud, signUpCloud } from './webAdapter';
 import { CommandPalette } from './components/CommandPalette';
 import { CustomizeModal } from './components/CustomizeModal';
 import { MobileBottomBar } from './components/MobileBottomBar';
@@ -253,6 +253,13 @@ export const App: React.FC = () => {
                 latestVaultRef.current = res.vault;
               }
               return { needsEmailConfirm: res.needsEmailConfirm };
+            }}
+            onContinueGuest={async () => {
+              const v = await enterGuestMode();
+              const status = await window.daylight.auth.status();
+              setAuthStatus(status);
+              setVault(v);
+              latestVaultRef.current = v;
             }}
           />
         ) : (

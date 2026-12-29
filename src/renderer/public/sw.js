@@ -1,5 +1,5 @@
 // Lightweight service worker so the planner installs as a mobile app and opens fast offline.
-const CACHE_NAME = 'planner-pwa-v2';
+const CACHE_NAME = 'planner-pwa-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

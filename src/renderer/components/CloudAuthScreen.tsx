@@ -29,6 +29,7 @@ interface CloudAuthScreenProps {
     cityIdx: number;
     modules: EnabledModules;
   }) => Promise<{ needsEmailConfirm: boolean }>;
+  onContinueGuest: () => Promise<void>;
 }
 
 const PRESETS: { id: string; labelEn: string; labelAr: string; modules: EnabledModules }[] = [
@@ -69,6 +70,7 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
   onToggleTheme,
   onSignIn,
   onSignUp,
+  onContinueGuest,
 }) => {
   const isAr = language === 'ar';
   const [tab, setTab] = useState<'login' | 'signup'>('login');
@@ -310,6 +312,31 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
               {busy ? '...' : tab === 'login' ? (isAr ? 'دخول لمخططك' : 'Sign In & Sync') : (isAr ? 'إنشاء حسابي' : 'Create My Workspace')}
             </button>
           </form>
+
+          <div className="flex items-center gap-3 pt-1">
+            <div className="h-px flex-1 bg-slate-400/25" />
+            <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+              {isAr ? 'أو' : 'OR'}
+            </span>
+            <div className="h-px flex-1 bg-slate-400/25" />
+          </div>
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try { await onContinueGuest(); } finally { setBusy(false); }
+            }}
+            className="w-full py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)] transition active:scale-[0.98]"
+          >
+            {isAr ? 'الدخول كضيف فوراً (بدون تسجيل)' : 'Continue as Guest (No Login Required)'}
+          </button>
+          <p className="text-[10px] text-center" style={{ color: 'var(--ink-muted)' }}>
+            {isAr
+              ? 'وضع الضيف يحفظ على جهازك فقط — سجّل الدخول في أي وقت للمزامنة بين الموبايل واللابتوب.'
+              : 'Guest mode saves locally on this device. Sign in anytime for live phone ↔ laptop sync.'}
+          </p>
         </div>
       </motion.div>
     </div>
