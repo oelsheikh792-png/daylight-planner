@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
     "framer-motion": "^12.4.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",

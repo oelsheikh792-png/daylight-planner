@@ -16,6 +16,8 @@ import { getWallpaperUrl } from './utils/wallpapers';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { Sidebar } from './components/Sidebar';
 import { AuthScreen } from './components/AuthScreen';
+import { CloudAuthScreen } from './components/CloudAuthScreen';
+import { signInCloud, signUpCloud } from './webAdapter';
 import { CommandPalette } from './components/CommandPalette';
 import { CustomizeModal } from './components/CustomizeModal';
 import { MobileBottomBar } from './components/MobileBottomBar';
@@ -31,6 +33,8 @@ import { NotesView } from './views/NotesView';
 import { SettingsVaultView } from './views/SettingsVaultView';
 
 export const App: React.FC = () => {
+  const isCloudMode = typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [vault, setVault] = useState<VaultData | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('today');
@@ -227,18 +231,44 @@ export const App: React.FC = () => {
           Loading Daylight...
         </div>
       ) : !authStatus.unlocked || !vault ? (
-        <AuthScreen
-          status={authStatus}
-          language={language}
-          themeMode={themeMode}
-          onToggleLanguage={toggleLanguage}
-          onToggleTheme={toggleTheme}
-          onAuthenticated={(status, loadedVault) => {
-            setAuthStatus(status);
-            setVault(loadedVault);
-            latestVaultRef.current = loadedVault;
-          }}
-        />
+        isCloudMode ? (
+          <CloudAuthScreen
+            language={language}
+            themeMode={themeMode}
+            onToggleLanguage={toggleLanguage}
+            onToggleTheme={toggleTheme}
+            onSignIn={async (email, password) => {
+              const v = await signInCloud(email, password);
+              const status = await window.daylight.auth.status();
+              setAuthStatus(status);
+              setVault(v);
+              latestVaultRef.current = v;
+            }}
+            onSignUp={async (payload) => {
+              const res = await signUpCloud(payload);
+              if (!res.needsEmailConfirm && res.vault) {
+                const status = await window.daylight.auth.status();
+                setAuthStatus(status);
+                setVault(res.vault);
+                latestVaultRef.current = res.vault;
+              }
+              return { needsEmailConfirm: res.needsEmailConfirm };
+            }}
+          />
+        ) : (
+          <AuthScreen
+            status={authStatus}
+            language={language}
+            themeMode={themeMode}
+            onToggleLanguage={toggleLanguage}
+            onToggleTheme={toggleTheme}
+            onAuthenticated={(status, loadedVault) => {
+              setAuthStatus(status);
+              setVault(loadedVault);
+              latestVaultRef.current = loadedVault;
+            }}
+          />
+        )
       ) : (
         <div className="relative z-10 flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
           <Sidebar

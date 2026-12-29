@@ -106,13 +106,13 @@ export const MobileQRModal: React.FC<MobileQRModalProps> = ({
           )}
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5 leading-relaxed">
-          <Cloud className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 flex items-start gap-2.5 leading-relaxed">
+          <Cloud className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
           <div style={{ color: 'var(--ink-secondary)' }}>
-            <b>{isAr ? 'للمزامنة التلقائية الحقيقية لحظة بلحظة:' : 'Want live automatic cloud sync?'}</b>{' '}
+            <b>{isAr ? 'المزامنة السحابية الفورية مفعّلة:' : 'Live Cloud Sync Enabled (Supabase):'}</b>{' '}
             {isAr
-              ? 'اربط مشروع Supabase أو Firebase مجاني وسأفعّل لك تسجيل دخول حقيقي ومزامنة فورية بين اللابتوب والموبايل وحساب مستقل لكل صاحب.'
-              : 'Connect a free Firebase or Supabase account so every user gets their own login with instant automatic sync between phone and laptop.'}
+              ? 'سجّل بنفس الإيميل وكلمة المرور على موبايلك واللابتوب، وأي تعديل أو كوب ماء أو امتحان تسجله يظهر فوراً على الجهازين.'
+              : 'Sign in with the same email & password on both phone and laptop — every task, water log, exam, or habit syncs automatically in real time with strict private RLS security.'}
           </div>
         </div>
       </div>
