@@ -18,42 +18,49 @@ import {
   PanelLeftOpen,
   Menu,
   X,
+  Search,
+  SlidersHorizontal,
+  Smartphone,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { Language, NavTab, ThemeMode } from '@shared/types';
+import type { EnabledModules, Language, NavTab, ThemeMode } from '@shared/types';
+import { DEFAULT_MODULES } from '@shared/themes';
 import { getT } from '@shared/i18n';
 
 interface SidebarProps {
   profileName: string;
   city: string;
   activeTab: NavTab;
+  modules?: EnabledModules;
   onSelect: (tab: NavTab) => void;
   themeMode: ThemeMode;
   onToggleTheme: () => void;
   language: Language;
   onToggleLanguage: () => void;
   onOpenQuickNote: () => void;
+  onOpenCommand: () => void;
+  onOpenCustomize: () => void;
+  onOpenMobile: () => void;
   onLock: () => void;
   seasonBadge: string;
   upcomingExamsCount: number;
   hifzDueCount: number;
 }
 
-interface NavGroup {
-  groupKey: 'daily' | 'study' | 'wellness' | 'workspace';
-  items: { id: NavTab; icon: React.ComponentType<{ className?: string }>; badge?: number }[];
-}
-
 export const Sidebar: React.FC<SidebarProps> = ({
   profileName,
   city,
   activeTab,
+  modules: modulesProp,
   onSelect,
   themeMode,
   onToggleTheme,
   language,
   onToggleLanguage,
   onOpenQuickNote,
+  onOpenCommand,
+  onOpenCustomize,
+  onOpenMobile,
   onLock,
   seasonBadge,
   upcomingExamsCount,
@@ -64,65 +71,82 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const initials = (profileName || 'Q')
+  const m: EnabledModules = { ...DEFAULT_MODULES, ...(modulesProp ?? {}) };
+
+  const initials = (profileName || 'O')
     .trim()
     .split(/\s+/)
     .slice(0, 2)
     .map((s) => s[0]?.toUpperCase() ?? '')
-    .join('') || 'Q';
+    .join('') || 'O';
 
-  const groups: NavGroup[] = [
-    {
-      groupKey: 'daily',
-      items: [
-        { id: 'today', icon: Home },
-        { id: 'week', icon: CalendarDays },
-      ],
-    },
-    {
-      groupKey: 'study',
-      items: [
-        { id: 'exams', icon: FileCheck2, badge: upcomingExamsCount > 0 ? upcomingExamsCount : undefined },
-        { id: 'courses', icon: GraduationCap },
-      ],
-    },
-    {
-      groupKey: 'wellness',
-      items: [
-        { id: 'health', icon: Dumbbell },
-        { id: 'quran', icon: BookOpen, badge: hifzDueCount > 0 ? hifzDueCount : undefined },
-        { id: 'football', icon: Trophy },
-      ],
-    },
-    {
-      groupKey: 'workspace',
-      items: [
-        { id: 'notes', icon: StickyNote },
-        { id: 'settings', icon: Settings },
-      ],
-    },
-  ];
+  const groups: {
+    groupKey: 'daily' | 'study' | 'wellness' | 'workspace';
+    items: { id: NavTab; icon: React.ComponentType<{ className?: string }>; badge?: number }[];
+  }[] = (
+    [
+      {
+        groupKey: 'daily' as const,
+        items: [
+          { id: 'today' as NavTab, icon: Home },
+          ...(m.week ? [{ id: 'week' as NavTab, icon: CalendarDays }] : []),
+        ],
+      },
+      {
+        groupKey: 'study' as const,
+        items: [
+          ...(m.exams
+            ? [{ id: 'exams' as NavTab, icon: FileCheck2, badge: upcomingExamsCount > 0 ? upcomingExamsCount : undefined }]
+            : []),
+          ...(m.courses ? [{ id: 'courses' as NavTab, icon: GraduationCap }] : []),
+        ],
+      },
+      {
+        groupKey: 'wellness' as const,
+        items: [
+          ...(m.gym || m.hydrationSleep || m.supplements ? [{ id: 'health' as NavTab, icon: Dumbbell }] : []),
+          ...(m.quran
+            ? [{ id: 'quran' as NavTab, icon: BookOpen, badge: hifzDueCount > 0 ? hifzDueCount : undefined }]
+            : []),
+          ...(m.football ? [{ id: 'football' as NavTab, icon: Trophy }] : []),
+        ],
+      },
+      {
+        groupKey: 'workspace' as const,
+        items: [
+          ...(m.notes ? [{ id: 'notes' as NavTab, icon: StickyNote }] : []),
+          { id: 'settings' as NavTab, icon: Settings },
+        ],
+      },
+    ]
+  ).filter((g) => g.items.length > 0);
 
   const handleNav = (id: NavTab) => {
     onSelect(id);
     setMobileOpen(false);
   };
 
+  // Rich tinted frosted sidebar straight from Dashboard V63 (@code.xr)!
+  const sidebarSurfaceStyle: React.CSSProperties = {
+    background: 'var(--sidebar-tint)',
+    backdropFilter: 'blur(26px) saturate(150%)',
+    WebkitBackdropFilter: 'blur(26px) saturate(150%)',
+    border: '1px solid rgba(255, 255, 255, 0.16)',
+    boxShadow: '0 20px 48px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
+  };
+
   const sidebarContent = (isMobileDrawer = false) => {
     const slim = collapsed && !isMobileDrawer;
     return (
-      <div className="h-full flex flex-col justify-between p-3 gap-3 select-none">
-        {/* Top Personal Identity Header */}
+      <div className="h-full flex flex-col justify-between p-3 gap-2.5 select-none text-white">
+        {/* Top Personal Identity */}
         <div className="space-y-2.5">
           <div className={`flex items-center ${slim ? 'justify-center' : 'justify-between'} gap-2`}>
             <div className={`flex items-center gap-2.5 min-w-0 ${slim ? 'justify-center' : ''}`}>
               <motion.div
-                whileHover={{ rotate: 10, scale: 1.08 }}
+                whileHover={{ rotate: 8, scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
-                className="w-9 h-9 rounded-2xl flex items-center justify-center text-white font-bold text-sm shadow-md shrink-0 cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, var(--accent) 0%, #f59e0b 100%)',
-                }}
+                className="w-9 h-9 rounded-2xl flex items-center justify-center bg-white text-slate-900 font-bold text-sm shadow-md shrink-0 cursor-pointer"
                 onClick={() => handleNav('today')}
                 title={profileName}
               >
@@ -130,11 +154,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </motion.div>
               {!slim && (
                 <div className="min-w-0 leading-tight">
-                  <div className="text-sm font-bold truncate" style={{ color: 'var(--ink-primary)' }}>
-                    {profileName}
-                  </div>
-                  <div className="text-[10px] font-medium truncate mt-0.5 flex items-center gap-1" style={{ color: 'var(--ink-muted)' }}>
-                    <Sparkles className="w-2.5 h-2.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                  <div className="text-sm font-bold truncate text-white">{profileName}</div>
+                  <div className="text-[10px] font-medium truncate mt-0.5 flex items-center gap-1 text-white/70">
+                    <Sparkles className="w-2.5 h-2.5 shrink-0 text-amber-300" />
                     <span className="truncate">{seasonBadge} · {city}</span>
                   </div>
                 </div>
@@ -144,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {isMobileDrawer ? (
               <button
                 onClick={() => setMobileOpen(false)}
-                className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-[var(--surface-hover)]"
+                className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white/15 text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -152,7 +174,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               !slim && (
                 <button
                   onClick={() => setCollapsed(true)}
-                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-[var(--surface-hover)] opacity-70 hover:opacity-100 transition shrink-0"
+                  className="w-7 h-7 rounded-xl flex items-center justify-center hover:bg-white/15 text-white/75 hover:text-white transition shrink-0"
                   title={isAr ? 'تصغير القائمة' : 'Collapse sidebar'}
                 >
                   <PanelLeftClose className="w-4 h-4" />
@@ -161,26 +183,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {slim && !isMobileDrawer && (
+          {slim && !isMobileDrawer ? (
             <button
               onClick={() => setCollapsed(false)}
-              className="w-full h-7 rounded-xl flex items-center justify-center hover:bg-[var(--surface-hover)] opacity-70 hover:opacity-100 transition"
+              className="w-full h-7 rounded-xl flex items-center justify-center hover:bg-white/15 text-white/80 transition"
               title={isAr ? 'توسيع القائمة' : 'Expand sidebar'}
             >
               <PanelLeftOpen className="w-4 h-4" />
+            </button>
+          ) : (
+            /* Command Search Trigger (⌘K) like Dashboard V63 */
+            <button
+              onClick={() => { onOpenCommand(); setMobileOpen(false); }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/12 hover:bg-white/18 border border-white/12 text-xs text-white/80 transition"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Search className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{isAr ? 'بحث أو إجراء سريع...' : 'Ask or search...'}</span>
+              </span>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/15 shrink-0">⌘K</span>
             </button>
           )}
         </div>
 
         {/* Grouped Navigation Sections */}
-        <nav className="flex-1 scroll-area space-y-4 pe-0.5" aria-label="Sidebar navigation">
+        <nav className="flex-1 scroll-area space-y-3.5 pe-0.5" aria-label="Sidebar navigation">
           {groups.map((grp) => (
             <div key={grp.groupKey} className="space-y-1">
               {!slim && (
-                <div
-                  className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-widest"
-                  style={{ color: 'var(--ink-muted)' }}
-                >
+                <div className="px-2.5 pb-0.5 text-[10px] font-bold uppercase tracking-widest text-white/50">
                   {t.navGroups[grp.groupKey]}
                 </div>
               )}
@@ -197,25 +228,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     className={`relative w-full flex items-center ${
                       slim ? 'justify-center px-0 py-2.5' : 'justify-between px-3 py-2.5'
                     } rounded-2xl text-[13px] font-semibold transition-colors ${
-                      active ? 'text-white' : 'hover:bg-[var(--surface-subtle)]'
+                      active ? 'text-slate-900' : 'text-white/80 hover:bg-white/12 hover:text-white'
                     }`}
-                    style={{ color: active ? '#ffffff' : 'var(--ink-secondary)' }}
                   >
                     {active && (
                       <motion.span
                         layoutId={isMobileDrawer ? 'sidebarMobileActive' : 'sidebarActivePill'}
-                        className="absolute inset-0 rounded-2xl shadow-md"
-                        style={{
-                          background: 'linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 82%, #0ea5e9) 100%)',
-                          boxShadow: '0 8px 22px var(--accent-soft)',
-                        }}
+                        className="absolute inset-0 rounded-2xl bg-white shadow-lg"
                         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-2.5 min-w-0">
                       <motion.span
                         animate={active ? { scale: [1, 1.18, 1] } : { scale: 1 }}
-                        transition={{ duration: 0.3 }}
+                        transition={{ duration: 0.28 }}
                         className="inline-flex shrink-0"
                       >
                         <Icon className="w-4 h-4" />
@@ -226,18 +252,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {!slim && badge !== undefined && (
                       <span
                         className={`relative z-10 tabular text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                          active
-                            ? 'bg-white/25 text-white'
-                            : id === 'exams'
-                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
-                            : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                          active ? 'bg-slate-900 text-white' : 'bg-white/20 text-white'
                         }`}
                       >
                         {badge}
                       </span>
                     )}
                     {slim && badge !== undefined && (
-                      <span className="absolute top-1.5 end-1.5 z-10 w-2 h-2 rounded-full bg-amber-500" />
+                      <span className="absolute top-1.5 end-1.5 z-10 w-2 h-2 rounded-full bg-amber-300" />
                     )}
                   </motion.button>
                 );
@@ -246,51 +268,68 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </nav>
 
-        {/* Bottom Dock: Quick Note + AR/EN + Light/Dark + Lock */}
-        <div className="pt-2 border-t border-[var(--glass-border)] space-y-1.5">
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            onClick={() => { onOpenQuickNote(); setMobileOpen(false); }}
-            className={`w-full rounded-xl py-2 px-2.5 text-xs font-semibold flex items-center ${
-              slim ? 'justify-center' : 'justify-center gap-1.5'
-            } bg-amber-500/16 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25 transition`}
-            title="Ctrl+Alt+N"
-          >
-            <StickyNote className="w-3.5 h-3.5" />
-            {!slim && <span>{t.common.quickNote}</span>}
-          </motion.button>
+        {/* Bottom Dock: Customize + Mobile Sync + Quick Note + AR/EN/Dark/Lock */}
+        <div className="pt-2 border-t border-white/15 space-y-1.5">
+          <div className={`grid ${slim ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-1.5'}`}>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => { onOpenCustomize(); setMobileOpen(false); }}
+              className="rounded-xl py-2 px-2 text-[11px] font-semibold flex items-center justify-center gap-1 bg-white/14 hover:bg-white/22 text-white transition"
+              title={isAr ? 'تخصيص الأقسام' : 'Customize modules'}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {!slim && <span>{isAr ? 'تخصيص' : 'Customize'}</span>}
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => { onOpenMobile(); setMobileOpen(false); }}
+              className="rounded-xl py-2 px-2 text-[11px] font-semibold flex items-center justify-center gap-1 bg-white/14 hover:bg-white/22 text-white transition"
+              title={isAr ? 'نسخة الموبايل والمزامنة' : 'Mobile & Sync'}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              {!slim && <span>{isAr ? 'الموبايل' : 'Mobile'}</span>}
+            </motion.button>
+          </div>
+
+          {m.notes && (
+            <motion.button
+              whileTap={{ scale: 0.95 }}
+              onClick={() => { onOpenQuickNote(); setMobileOpen(false); }}
+              className="w-full rounded-xl py-2 px-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 bg-amber-300/22 hover:bg-amber-300/32 text-amber-100 transition"
+              title="Ctrl+Alt+N"
+            >
+              <StickyNote className="w-3.5 h-3.5" />
+              {!slim && <span>{t.common.quickNote}</span>}
+            </motion.button>
+          )}
 
           <div className={`grid ${slim ? 'grid-cols-1 gap-1' : 'grid-cols-3 gap-1.5'}`}>
             <motion.button
               whileTap={{ scale: 0.92 }}
               onClick={onToggleLanguage}
-              className="h-9 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-xs font-bold flex items-center justify-center gap-1 transition"
+              className="h-8 rounded-xl bg-white/12 hover:bg-white/22 text-xs font-bold flex items-center justify-center gap-1 text-white transition"
               title={language === 'en' ? 'Arabic (RTL)' : 'English (LTR)'}
             >
-              <Languages className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+              <Languages className="w-3.5 h-3.5" />
               {!slim && <span>{language === 'en' ? 'AR' : 'EN'}</span>}
             </motion.button>
 
             <motion.button
               whileTap={{ scale: 0.92 }}
               onClick={onToggleTheme}
-              className="h-9 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] text-xs font-semibold flex items-center justify-center gap-1 transition"
+              className="h-8 rounded-xl bg-white/12 hover:bg-white/22 flex items-center justify-center text-white transition"
               title={themeMode === 'light' ? t.common.darkMode : t.common.lightMode}
             >
-              {themeMode === 'light' ? (
-                <Moon className="w-3.5 h-3.5 text-indigo-500" />
-              ) : (
-                <Sun className="w-3.5 h-3.5 text-amber-400" />
-              )}
+              {themeMode === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-amber-300" />}
             </motion.button>
 
             <motion.button
               whileTap={{ scale: 0.92 }}
               onClick={onLock}
-              className="h-9 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] flex items-center justify-center transition"
+              className="h-8 rounded-xl bg-white/12 hover:bg-white/22 flex items-center justify-center text-white transition"
               title={t.common.lock}
             >
-              <Lock className="w-3.5 h-3.5" style={{ color: 'var(--ink-secondary)' }} />
+              <Lock className="w-3.5 h-3.5" />
             </motion.button>
           </div>
         </div>
@@ -300,10 +339,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Frosted Vertical Sidebar */}
+      {/* Desktop Tinted Frosted Sidebar (Dashboard V63 aesthetic) */}
       <aside
-        className={`hidden md:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 glass-card transition-[width] duration-300 ease-out ${
-          collapsed ? 'w-[74px]' : 'w-[248px]'
+        style={sidebarSurfaceStyle}
+        className={`hidden md:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 rounded-3xl transition-[width] duration-300 ease-out ${
+          collapsed ? 'w-[74px]' : 'w-[252px]'
         }`}
       >
         {sidebarContent(false)}
@@ -316,10 +356,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="glass-pill h-10 px-3 rounded-full flex items-center gap-2 text-xs font-bold"
         >
           <Menu className="w-4 h-4" />
-          <span className="truncate max-w-[160px]">{profileName}</span>
+          <span className="truncate max-w-[155px]">{profileName}</span>
         </button>
         <div className="flex items-center gap-1.5">
-          <button onClick={onToggleLanguage} className="glass-pill h-9 px-3 rounded-full text-xs font-bold">
+          <button
+            onClick={onOpenCustomize}
+            className="glass-pill h-9 w-9 rounded-full flex items-center justify-center"
+            title="Customize"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+          </button>
+          <button onClick={onToggleLanguage} className="glass-pill h-9 px-2.5 rounded-full text-xs font-bold">
             {language === 'en' ? 'AR' : 'EN'}
           </button>
           <button onClick={onToggleTheme} className="glass-pill h-9 w-9 rounded-full flex items-center justify-center">
@@ -335,15 +382,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="md:hidden fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-sm flex"
+            className="md:hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex"
             onClick={() => setMobileOpen(false)}
           >
             <motion.aside
+              style={sidebarSurfaceStyle}
               initial={{ x: isAr ? 280 : -280 }}
               animate={{ x: 0 }}
               exit={{ x: isAr ? 280 : -280 }}
               transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-              className="w-[264px] h-full glass-card-strong rounded-none"
+              className="w-[268px] h-full"
               onClick={(e) => e.stopPropagation()}
             >
               {sidebarContent(true)}

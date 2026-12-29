@@ -20,6 +20,7 @@ import {
   ArrowRight,
   StickyNote,
   RefreshCw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import {
@@ -44,7 +45,8 @@ import { getSurah } from '@shared/surahs';
 import { ProgressRing } from '../components/ProgressRing';
 import { WaterWidget } from '../components/WaterWidget';
 import { PrayerStrip } from '../components/PrayerStrip';
-import { BurstCheck, ShimmerButton, StaggerCard, StaggerPage } from '../components/MotionPrimitives';
+import { AnimatedNumber, BurstCheck, ShimmerButton, StaggerCard, StaggerPage } from '../components/MotionPrimitives';
+import { DEFAULT_MODULES } from '@shared/themes';
 import { formatTemp, weatherLabel } from '../utils/weather';
 
 interface TodayViewProps {
@@ -56,6 +58,7 @@ interface TodayViewProps {
   onRefreshLive: () => void;
   onNavigate: (tab: NavTab) => void;
   onOpenQuickNote: () => void;
+  onOpenCustomize: () => void;
 }
 
 function getGreetingKey(hour: number): 'morning' | 'afternoon' | 'evening' | 'night' {
@@ -96,10 +99,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onRefreshLive,
   onNavigate,
   onOpenQuickNote,
+  onOpenCustomize,
 }) => {
   const lang = vault.settings.language;
   const t = getT(lang);
   const isAr = lang === 'ar';
+  const modules = { ...DEFAULT_MODULES, ...(vault.settings.modules ?? {}) };
   const now = new Date();
   const today = todayKey(now);
   const dow = now.getDay();
@@ -285,102 +290,200 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const monthName = isAr ? MONTH_NAMES_AR[now.getMonth()] : MONTH_NAMES_EN[now.getMonth()];
   const greetWord = t.greeting[getGreetingKey(now.getHours())];
 
+  const maxStreak = Math.max(0, ...vault.habits.map((h) => computeStreak(h.history, today)));
+  const tasksDoneCount = todaysTasks.filter((tk) => tk.completed).length;
+
   return (
     <StaggerPage className="max-w-[1440px] mx-auto px-4 pb-8 pt-3 space-y-4">
-      {/* Hero Banner: Editorial Greeting + Date + Weather + Daily Score Ring */}
-      <StaggerCard className="glass-card p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)] tabular">
-              {dayName}, {monthName} {now.getDate()}, {now.getFullYear()}
-            </span>
-            {vault.settings.showHijriDate && prayers?.hijri && (
-              <span className="px-2.5 py-0.5 rounded-full bg-[var(--surface-subtle)]">
-                {isAr ? prayers.hijri.formattedAr : prayers.hijri.formattedEn}
-              </span>
-            )}
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight leading-tight">
-            {greetWord}, {vault.profile.name}
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-            <button
-              onClick={onRefreshLive}
-              className="inline-flex items-center gap-1 hover:underline"
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>{vault.profile.city}</span>
-            </button>
-            <button
-              onClick={onOpenQuickNote}
-              className="inline-flex items-center gap-1 font-semibold hover:underline"
-              style={{ color: 'var(--accent)' }}
-            >
-              <StickyNote className="w-3.5 h-3.5" />
-              <span>{t.common.quickNote} (Ctrl+Alt+N)</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-5 flex-wrap">
-          {/* Weather Pill */}
-          <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--glass-border)]">
-            {weather ? (
-              <>
-                <WeatherGlyph code={weather.weatherCode} isDay={weather.isDay} />
-                <div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="tabular font-bold text-2xl leading-none">
-                      {formatTemp(weather.tempC, vault.profile.tempUnit)}
-                    </span>
-                    <span className="tabular text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                      H {formatTemp(weather.highC, vault.profile.tempUnit)} · L {formatTemp(weather.lowC, vault.profile.tempUnit)}
-                    </span>
-                  </div>
-                  <div className="text-xs font-medium mt-0.5" style={{ color: 'var(--ink-secondary)' }}>
-                    {weatherLabel(weather.weatherCode, lang)}
-                  </div>
-                  <div className="flex items-center gap-2.5 text-[10px] mt-0.5 tabular" style={{ color: 'var(--ink-muted)' }}>
-                    <span className="inline-flex items-center gap-0.5"><Droplet className="w-2.5 h-2.5" />{weather.humidity}%</span>
-                    <span className="inline-flex items-center gap-0.5"><Wind className="w-2.5 h-2.5" />{weather.windKmh} km/h</span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {t.common.offline}
-              </div>
-            )}
-          </div>
-
-          <ProgressRing
-            percent={dailyScore}
-            size={88}
-            strokeWidth={8}
-            label={t.today.dailyScore}
+      {/* V63-Inspired Hero Row: Rich Accent Focus Card + Crisp Weather Card */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <StaggerCard className="lg:col-span-8 rounded-[26px] p-5 sm:p-6 text-white relative overflow-hidden shadow-xl flex flex-wrap items-center justify-between gap-4">
+          <div
+            className="absolute inset-0 z-0"
+            style={{
+              background: 'linear-gradient(135deg, var(--sidebar-tint) 0%, var(--accent) 100%)',
+            }}
           />
-        </div>
-      </StaggerCard>
+          <div className="pointer-events-none absolute -top-20 -end-16 w-64 h-64 rounded-full bg-white/15 blur-3xl" />
 
-      {/* Slim Prayer Strip */}
-      <PrayerStrip
-        prayers={prayers}
-        logs={prayerLogToday}
-        language={lang}
-        timeFormat={vault.profile.timeFormat}
-        onToggle={(name) =>
-          onUpdate((prev) => ({
-            ...prev,
-            prayerLogs: {
-              ...prev.prayerLogs,
-              [today]: {
-                ...prev.prayerLogs[today],
-                [name]: !prev.prayerLogs[today]?.[name],
+          <div className="relative z-10 space-y-2.5 max-w-xl">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-white/85">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/16 backdrop-blur-sm tabular">
+                {dayName}, {monthName} {now.getDate()}, {now.getFullYear()}
+              </span>
+              {vault.settings.showHijriDate && prayers?.hijri && (
+                <span className="px-2.5 py-0.5 rounded-full bg-white/16 backdrop-blur-sm">
+                  {isAr ? prayers.hijri.formattedAr : prayers.hijri.formattedEn}
+                </span>
+              )}
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight text-white">
+              {greetWord},{' '}
+              <span className="font-display italic font-normal">{vault.profile.name}</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-white/80">
+              {isAr
+                ? 'يوم منظم وهادي — كل خطواتك المهمة ومواعيدك في مكان واحد.'
+                : 'A calm, focused day ahead — everything you care about, tailored to you.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                onClick={onOpenCustomize}
+                className="px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:scale-[1.03] active:scale-95 transition"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                {isAr ? 'خصّص لوحتك' : 'Customize'}
+              </button>
+              {modules.notes && (
+                <button
+                  onClick={onOpenQuickNote}
+                  className="px-3.5 py-1.5 rounded-full bg-white/18 hover:bg-white/26 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                >
+                  <StickyNote className="w-3.5 h-3.5" />
+                  {t.common.quickNote}
+                </button>
+              )}
+              <button
+                onClick={onRefreshLive}
+                className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/22 text-white/90 text-xs font-medium inline-flex items-center gap-1 transition"
+              >
+                <RefreshCw className="w-3 h-3" />
+                {vault.profile.city}
+              </button>
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center justify-center rounded-full bg-white/10 p-2 backdrop-blur-sm border border-white/20">
+            <ProgressRing
+              percent={dailyScore}
+              size={104}
+              strokeWidth={9}
+              color="#ffffff"
+              trackColor="rgba(255,255,255,0.22)"
+              textColor="#ffffff"
+              label={t.today.dailyScore}
+            />
+          </div>
+        </StaggerCard>
+
+        {/* Right Weather & Mini Status Card */}
+        <StaggerCard className="lg:col-span-4 glass-card p-5 flex flex-col justify-between gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+              {vault.profile.city}
+            </span>
+            <span className="tabular text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--surface-subtle)]">
+              {weather ? weatherLabel(weather.weatherCode, lang) : t.common.offline}
+            </span>
+          </div>
+
+          {weather ? (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-4xl font-bold leading-none tabular">
+                  <AnimatedNumber value={weather.tempC} suffix={`°${vault.profile.tempUnit}`} />
+                </div>
+                <div className="text-xs mt-1.5 tabular" style={{ color: 'var(--ink-secondary)' }}>
+                  H {formatTemp(weather.highC, vault.profile.tempUnit)} · L {formatTemp(weather.lowC, vault.profile.tempUnit)}
+                </div>
+                <div className="flex items-center gap-3 text-[11px] mt-1 tabular" style={{ color: 'var(--ink-muted)' }}>
+                  <span className="inline-flex items-center gap-0.5"><Droplet className="w-3 h-3" />{weather.humidity}%</span>
+                  <span className="inline-flex items-center gap-0.5"><Wind className="w-3 h-3" />{weather.windKmh} km/h</span>
+                </div>
+              </div>
+              <div className="w-16 h-16 rounded-2xl bg-[var(--surface-subtle)] flex items-center justify-center shrink-0">
+                <WeatherGlyph code={weather.weatherCode} isDay={weather.isDay} />
+              </div>
+            </div>
+          ) : (
+            <div className="text-sm py-4" style={{ color: 'var(--ink-muted)' }}>
+              {t.common.offline}
+            </div>
+          )}
+
+          <div className="flex items-center justify-between text-[11px] pt-2 border-t border-[var(--glass-border)]" style={{ color: 'var(--ink-muted)' }}>
+            <span>{isAr ? 'مجموع العادات' : 'Top Habit Streak'}</span>
+            <span className="font-bold inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+              <Flame className="w-3.5 h-3.5" />
+              <AnimatedNumber value={maxStreak} suffix={` ${t.common.days}`} />
+            </span>
+          </div>
+        </StaggerCard>
+      </div>
+
+      {/* V63-Inspired 4 KPI Cards Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <StaggerCard className="glass-card p-4">
+          <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            {isAr ? 'المهام المنجزة' : 'Tasks Done'}
+          </div>
+          <div className="text-2xl font-bold mt-1 flex items-baseline gap-1">
+            <AnimatedNumber value={tasksDoneCount} />
+            <span className="text-sm font-medium opacity-55">/ {todaysTasks.length}</span>
+          </div>
+        </StaggerCard>
+
+        {modules.hydrationSleep && (
+          <StaggerCard className="glass-card p-4">
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+              {isAr ? 'الماء اليوم' : 'Water Today'}
+            </div>
+            <div className="text-2xl font-bold mt-1 text-sky-600 dark:text-sky-400">
+              <AnimatedNumber value={waterMl / 1000} decimals={2} suffix="L" />
+            </div>
+          </StaggerCard>
+        )}
+
+        {modules.exams && (
+          <button
+            onClick={() => onNavigate('exams')}
+            className="rounded-[22px] p-4 text-start text-white shadow-lg transition hover:-translate-y-0.5"
+            style={{ background: 'linear-gradient(135deg, var(--accent), var(--sidebar-tint))' }}
+          >
+            <div className="text-[11px] font-semibold text-white/75">
+              {isAr ? 'أقرب امتحان' : 'Next Final'}
+            </div>
+            <div className="text-2xl font-bold mt-1">
+              {daysToNextExam !== null ? (
+                <AnimatedNumber value={daysToNextExam} suffix={` ${t.common.days}`} />
+              ) : (
+                '—'
+              )}
+            </div>
+          </button>
+        )}
+
+        <StaggerCard className="glass-card p-4">
+          <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            {isAr ? 'أطول سلسلة' : 'Best Streak'}
+          </div>
+          <div className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
+            <AnimatedNumber value={maxStreak} suffix="d" />
+          </div>
+        </StaggerCard>
+      </div>
+
+      {/* Slim Prayer Strip (module-gated) */}
+      {modules.prayers && (
+        <PrayerStrip
+          prayers={prayers}
+          logs={prayerLogToday}
+          language={lang}
+          timeFormat={vault.profile.timeFormat}
+          onToggle={(name) =>
+            onUpdate((prev) => ({
+              ...prev,
+              prayerLogs: {
+                ...prev.prayerLogs,
+                [today]: {
+                  ...prev.prayerLogs[today],
+                  [name]: !prev.prayerLogs[today]?.[name],
+                },
               },
-            },
-          }))
-        }
-      />
+            }))
+          }
+        />
+      )}
 
       {/* Clear Your Head Quick Capture (Reels 1 & 3) */}
       <form onSubmit={handleRouteBrainDump} className="glass-card p-3 flex items-center gap-3">
@@ -492,7 +595,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </form>
           </div>
 
-          {/* Courses & Next Exam */}
+          {/* Courses & Next Exam (module-gated) */}
+          {(modules.courses || modules.exams) && (
           <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
@@ -562,10 +666,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </p>
             )}
           </div>
+          )}
         </div>
 
         {/* Column 2: Water + Sleep + Habits (Signature Bento Widgets from Reels 1, 2 & 3) */}
         <div className="lg:col-span-4 space-y-4">
+          {modules.hydrationSleep && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
             <WaterWidget
               title={t.today.waterTitle}
@@ -619,6 +725,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </button>
             </div>
           </div>
+          )}
 
           {/* Pastel Habit Tiles (Reel 2 style + Reel 1 7-day dots!) */}
           <div className="glass-card p-4">
@@ -688,7 +795,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
           </div>
 
-          {/* Supplements, Vitamins & Medications */}
+          {/* Supplements, Vitamins & Medications (module-gated) */}
+          {modules.supplements && (
           <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
@@ -760,11 +868,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               )}
             </div>
           </div>
+          )}
         </div>
 
         {/* Column 3: Football + Gym + Quran + One Line a Day */}
         <div className="lg:col-span-4 space-y-4">
-          {/* Today's Big Matches */}
+          {/* Today's Big Matches (module-gated) */}
+          {modules.football && (
           <div className="glass-card p-4">
             <div className="flex items-center justify-between mb-2.5">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
@@ -825,10 +935,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
               </div>
             )}
           </div>
+          )}
 
-          {/* Gym & Quran side-by-side compact cards */}
+          {/* Gym & Quran side-by-side compact cards (module-gated) */}
+          {(modules.gym || modules.quran) && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
             {/* Gym Card */}
+            {modules.gym && (
             <div className="glass-card p-4 flex flex-col justify-between">
               <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--ink-muted)' }}>
                 <Dumbbell className="w-3.5 h-3.5 text-rose-500" />
@@ -860,8 +973,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 </div>
               )}
             </div>
+            )}
 
             {/* Quran Quick Card */}
+            {modules.quran && (
             <div className="glass-card p-4 flex flex-col justify-between">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
@@ -915,9 +1030,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 </button>
               </div>
             </div>
+            )}
           </div>
+          )}
 
-          {/* One Line a Day Journal (Reels 1 & 3) */}
+          {/* One Line a Day Journal (module-gated) */}
+          {modules.notes && (
           <div className="glass-card p-4">
             <div className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--ink-muted)' }}>
               {t.today.oneLineTitle}
@@ -935,6 +1053,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               }
             />
           </div>
+          )}
         </div>
       </div>
     </StaggerPage>

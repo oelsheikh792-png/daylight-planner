@@ -11,8 +11,9 @@
   --ink-muted: #64748b;
   --surface-subtle: rgba(15, 23, 42, 0.05);
   --surface-hover: rgba(15, 23, 42, 0.08);
-  --accent: #2563eb;
-  --accent-soft: rgba(37, 99, 235, 0.13);
+  --accent: #7b1e3a;
+  --accent-soft: rgba(123, 30, 58, 0.14);
+  --sidebar-tint: rgba(92, 22, 44, 0.84);
   --ring-track: rgba(15, 23, 42, 0.1);
 }
 
@@ -26,8 +27,9 @@
   --ink-muted: #94a3b8;
   --surface-subtle: rgba(255, 255, 255, 0.06);
   --surface-hover: rgba(255, 255, 255, 0.11);
-  --accent: #60a5fa;
-  --accent-soft: rgba(96, 165, 250, 0.18);
+  --accent: #d96b88;
+  --accent-soft: rgba(217, 107, 136, 0.18);
+  --sidebar-tint: rgba(66, 18, 34, 0.86);
   --ring-track: rgba(255, 255, 255, 0.12);
 }
 

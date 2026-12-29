@@ -17,7 +17,7 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function createDefaultVault(name = 'Qamar El Sheikh', cityInfo?: {
+export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
   city: string;
   country: string;
   lat: number;
@@ -30,7 +30,7 @@ export function createDefaultVault(name = 'Qamar El Sheikh', cityInfo?: {
   return {
     schemaVersion: 1,
     profile: {
-      name: name.trim() || 'Qamar El Sheikh',
+      name: name.trim() || 'Omar El Sheikh',
       city: city.city,
       country: city.country,
       latitude: city.lat,
@@ -49,7 +49,19 @@ export function createDefaultVault(name = 'Qamar El Sheikh', cityInfo?: {
       keepRunningInTray: true,
       launchAtStartup: false,
       autoLockMinutes: 30,
-      accentColor: 'ocean',
+      accentColor: 'wine',
+      modules: {
+        week: true,
+        exams: true,
+        courses: true,
+        gym: true,
+        hydrationSleep: true,
+        supplements: true,
+        prayers: true,
+        quran: true,
+        football: true,
+        notes: true,
+      },
       notifications: {
         prayers: true,
         supplements: true,

@@ -101,12 +101,39 @@ export const SEASON_THEMES: Record<ResolvedSeason, SeasonThemeMeta> = {
 };
 
 export const ACCENT_PALETTES = {
-  ocean: { light: '#2563eb', dark: '#60a5fa', soft: 'rgba(37, 99, 235, 0.14)', labelEn: 'Ocean Blue', labelAr: 'أزرق محيطي' },
-  ember: { light: '#ea580c', dark: '#fb923c', soft: 'rgba(234, 88, 12, 0.14)', labelEn: 'Warm Ember', labelAr: 'جمر دافئ' },
-  sage: { light: '#059669', dark: '#34d399', soft: 'rgba(5, 150, 105, 0.14)', labelEn: 'Fresh Sage', labelAr: 'أخضر هادئ' },
-  amber: { light: '#d97706', dark: '#fbbf24', soft: 'rgba(217, 119, 6, 0.14)', labelEn: 'Golden Amber', labelAr: 'عنبر ذهبي' },
-  iris: { light: '#6366f1', dark: '#a5b4fc', soft: 'rgba(99, 102, 241, 0.14)', labelEn: 'Soft Iris', labelAr: 'بنفسجي ناعم' },
+  wine: { light: '#7b1e3a', dark: '#d96b88', soft: 'rgba(123, 30, 58, 0.14)', sidebarTint: 'rgba(92, 22, 44, 0.84)', labelEn: 'Burgundy Wine', labelAr: 'عنابي فاخر' },
+  ocean: { light: '#2563eb', dark: '#60a5fa', soft: 'rgba(37, 99, 235, 0.14)', sidebarTint: 'rgba(24, 58, 122, 0.80)', labelEn: 'Ocean Blue', labelAr: 'أزرق محيطي' },
+  ember: { light: '#c2410c', dark: '#fb923c', soft: 'rgba(194, 65, 12, 0.14)', sidebarTint: 'rgba(120, 40, 14, 0.80)', labelEn: 'Warm Ember', labelAr: 'جمر دافئ' },
+  sage: { light: '#047857', dark: '#34d399', soft: 'rgba(4, 120, 87, 0.14)', sidebarTint: 'rgba(8, 76, 58, 0.82)', labelEn: 'Fresh Sage', labelAr: 'أخضر هادئ' },
+  amber: { light: '#b45309', dark: '#fbbf24', soft: 'rgba(180, 83, 9, 0.14)', sidebarTint: 'rgba(112, 56, 12, 0.82)', labelEn: 'Golden Amber', labelAr: 'عنبر ذهبي' },
+  iris: { light: '#4f46e5', dark: '#a5b4fc', soft: 'rgba(79, 70, 229, 0.14)', sidebarTint: 'rgba(49, 44, 128, 0.82)', labelEn: 'Soft Iris', labelAr: 'بنفسجي ناعم' },
 } as const;
+
+export const DEFAULT_MODULES = {
+  week: true,
+  exams: true,
+  courses: true,
+  gym: true,
+  hydrationSleep: true,
+  supplements: true,
+  prayers: true,
+  quran: true,
+  football: true,
+  notes: true,
+};
+
+export const MODULE_CATALOG = [
+  { key: 'week', labelEn: 'Week & Calendar', labelAr: 'الأسبوع والتقويم', descEn: 'Time-blocking grid & monthly calendar', descAr: 'جدول زمني وتقويم شهري' },
+  { key: 'exams', labelEn: 'Finals & Exams', labelAr: 'الفاينال والامتحانات', descEn: 'Countdowns, study gaps, topics & hours', descAr: 'عدادات وموضوعات مراجعة وساعات' },
+  { key: 'courses', labelEn: 'University Courses', labelAr: 'المواد الدراسية', descEn: 'Weekly classes, rooms & attendance', descAr: 'محاضرات وحضور المواد' },
+  { key: 'gym', labelEn: 'Gym & Workouts', labelAr: 'الجيم والتمرين', descEn: 'Weekly split, sets/reps & rest timer', descAr: 'جدول تمرين ومؤقت راحة' },
+  { key: 'hydrationSleep', labelEn: 'Water & Sleep', labelAr: 'الماء والنوم', descEn: 'Liquid-fill water glass & sleep chart', descAr: 'متابعة الماء وساعات النوم' },
+  { key: 'supplements', labelEn: 'Vitamins & Meds', labelAr: 'الفيتامينات والأدوية', descEn: 'Dosages, stock alerts & reminders', descAr: 'جرعات وتنبيهات ومخزون' },
+  { key: 'prayers', labelEn: 'Prayer Times', labelAr: 'مواقيت الصلاة', descEn: 'Live times & next-prayer countdown', descAr: 'المواقيت وعداد الصلاة القادمة' },
+  { key: 'quran', labelEn: 'Quran & Hifz', labelAr: 'القرآن والحفظ', descEn: 'Daily Wird & spaced-review Hifz', descAr: 'الورد اليومي والمراجعة' },
+  { key: 'football', labelEn: 'Football Matchday', labelAr: 'مباريات اليوم', descEn: 'Live fixtures & favorite clubs', descAr: 'أهم المباريات والأندية المفضلة' },
+  { key: 'notes', labelEn: 'Notes & Journal', labelAr: 'الملاحظات واليوميات', descEn: 'Sticky notes & One Line a Day', descAr: 'ملاحظات لاصقة وسطر يومي' },
+] as const;
 
 export function resolveSeason(
   preset: WallpaperPreset,

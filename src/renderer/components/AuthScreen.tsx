@@ -139,7 +139,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <input
                 type="text"
                 className="glass-input w-full px-3.5 py-2.5 text-sm"
-                placeholder={language === 'ar' ? 'مثال: عمر' : 'e.g. Omar'}
+                placeholder={language === 'ar' ? 'مثال: عمر الشيخ' : 'e.g. Omar El Sheikh'}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus

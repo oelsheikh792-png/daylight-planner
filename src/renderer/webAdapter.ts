@@ -14,11 +14,11 @@ import type {
 import { createDefaultVault, offsetDateKey, todayKey, uid } from '../shared/defaults';
 import { LEAGUE_CATALOG } from '../shared/themes';
 
-const STORAGE_VAULT = 'daylight_web_demo_vault_v2';
-const STORAGE_SNAPS = 'daylight_web_demo_snaps_v2';
+const STORAGE_VAULT = 'daylight_web_demo_vault_v3';
+const STORAGE_SNAPS = 'daylight_web_demo_snaps_v3';
 
 function createSeededDemoVault(): VaultData {
-  const v = createDefaultVault('Qamar El Sheikh', {
+  const v = createDefaultVault('Omar El Sheikh', {
     city: 'Zagazig',
     country: 'Sharqia, Egypt',
     lat: 30.5877,

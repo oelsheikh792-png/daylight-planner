@@ -331,6 +331,19 @@ export interface FootballPrefs {
   bigMatchesOnlyOnHome: boolean;
 }
 
+export interface EnabledModules {
+  week: boolean;
+  exams: boolean;
+  courses: boolean;
+  gym: boolean;
+  hydrationSleep: boolean;
+  supplements: boolean;
+  prayers: boolean;
+  quran: boolean;
+  football: boolean;
+  notes: boolean;
+}
+
 export interface AppSettings {
   themeMode: ThemeMode;
   wallpaperPreset: WallpaperPreset;
@@ -340,7 +353,8 @@ export interface AppSettings {
   keepRunningInTray: boolean;
   launchAtStartup: boolean;
   autoLockMinutes: number; // 0 = never
-  accentColor: 'ocean' | 'ember' | 'sage' | 'amber' | 'iris';
+  accentColor: 'wine' | 'ocean' | 'ember' | 'sage' | 'amber' | 'iris';
+  modules?: EnabledModules;
   notifications: NotificationPrefs;
   football: FootballPrefs;
   waterGoalMl: number;

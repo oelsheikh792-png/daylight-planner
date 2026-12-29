@@ -8,6 +8,8 @@ interface ProgressRingProps {
   strokeWidth?: number;
   label?: string;
   color?: string;
+  trackColor?: string;
+  textColor?: string;
 }
 
 export const ProgressRing: React.FC<ProgressRingProps> = ({
@@ -16,6 +18,8 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
   strokeWidth = 8,
   label,
   color = 'var(--accent)',
+  trackColor = 'var(--ring-track)',
+  textColor = 'var(--ink-primary)',
 }) => {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const r = (size - strokeWidth) / 2;
@@ -30,7 +34,7 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="var(--ring-track)"
+          stroke={trackColor}
           strokeWidth={strokeWidth}
         />
         <motion.circle
@@ -48,11 +52,11 @@ export const ProgressRing: React.FC<ProgressRingProps> = ({
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="font-bold text-xl leading-none" style={{ color: 'var(--ink-primary)' }}>
+        <span className="font-bold text-xl leading-none" style={{ color: textColor }}>
           <AnimatedNumber value={clamped} suffix="%" />
         </span>
         {label && (
-          <span className="text-[10px] font-medium mt-1 uppercase tracking-wide" style={{ color: 'var(--ink-muted)' }}>
+          <span className="text-[10px] font-medium mt-1 uppercase tracking-wide" style={{ color: textColor, opacity: 0.78 }}>
             {label}
           </span>
         )}

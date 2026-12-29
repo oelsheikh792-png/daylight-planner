@@ -10,12 +10,16 @@ import type {
   VaultData,
   WeatherData,
 } from '@shared/types';
-import { ACCENT_PALETTES, SEASON_THEMES, resolveSeason } from '@shared/themes';
-import { todayKey } from '@shared/defaults';
+import { ACCENT_PALETTES, DEFAULT_MODULES, SEASON_THEMES, resolveSeason } from '@shared/themes';
+import { todayKey, uid } from '@shared/defaults';
 import { getWallpaperUrl } from './utils/wallpapers';
 import { AmbientCanvas } from './components/AmbientCanvas';
 import { Sidebar } from './components/Sidebar';
 import { AuthScreen } from './components/AuthScreen';
+import { CommandPalette } from './components/CommandPalette';
+import { CustomizeModal } from './components/CustomizeModal';
+import { MobileBottomBar } from './components/MobileBottomBar';
+import { MobileQRModal } from './components/MobileQRModal';
 import { TodayView } from './views/TodayView';
 import { WeekCalendarView } from './views/WeekCalendarView';
 import { ExamsView } from './views/ExamsView';
@@ -32,6 +36,9 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<NavTab>('today');
   const [preAuthTheme, setPreAuthTheme] = useState<ThemeMode>('light');
   const [preAuthLang, setPreAuthLang] = useState<Language>('en');
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [prayers, setPrayers] = useState<PrayerTimesData | null>(null);
@@ -50,10 +57,11 @@ export const App: React.FC = () => {
     root.classList.toggle('dark', isDark);
     root.dir = language === 'ar' ? 'rtl' : 'ltr';
     root.lang = language;
-    const accentKey = vault?.settings.accentColor ?? 'ocean';
-    const pal = ACCENT_PALETTES[accentKey] ?? ACCENT_PALETTES.ocean;
+    const accentKey = vault?.settings.accentColor ?? 'wine';
+    const pal = ACCENT_PALETTES[accentKey] ?? ACCENT_PALETTES.wine;
     root.style.setProperty('--accent', isDark ? pal.dark : pal.light);
     root.style.setProperty('--accent-soft', pal.soft);
+    root.style.setProperty('--sidebar-tint', pal.sidebarTint);
   }, [isDark, language, vault?.settings.accentColor]);
 
   // Initial auth bootstrap & IPC subscriptions
@@ -77,11 +85,15 @@ export const App: React.FC = () => {
       latestVaultRef.current = null;
     });
 
-    // Quick keyboard lock: Ctrl+L
+    // Quick keyboard shortcuts: Ctrl+L lock, Ctrl+K command palette
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
         e.preventDefault();
         window.daylight.auth.lock();
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((o) => !o);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -233,6 +245,7 @@ export const App: React.FC = () => {
             profileName={vault.profile.name}
             city={vault.profile.city}
             activeTab={activeTab}
+            modules={vault.settings.modules}
             onSelect={setActiveTab}
             themeMode={themeMode}
             onToggleTheme={toggleTheme}
@@ -242,10 +255,13 @@ export const App: React.FC = () => {
             upcomingExamsCount={vault.exams.filter((e) => !e.completed && e.date >= todayKey()).length}
             hifzDueCount={vault.quran.hifzItems.filter((h) => h.dueDate <= todayKey()).length}
             onOpenQuickNote={() => window.daylight.app.openQuickNote()}
+            onOpenCommand={() => setCmdOpen(true)}
+            onOpenCustomize={() => setCustomOpen(true)}
+            onOpenMobile={() => setMobileOpen(true)}
             onLock={() => window.daylight.auth.lock()}
           />
 
-          <main className="relative z-10 flex-1 scroll-area min-w-0">
+          <main className="relative z-10 flex-1 scroll-area min-w-0 pb-24 md:pb-0">
             <AnimatePresence mode="wait">
               {activeTab === 'today' && (
                 <TodayView
@@ -258,6 +274,7 @@ export const App: React.FC = () => {
                   onRefreshLive={() => refreshLiveData(vault, true)}
                   onNavigate={setActiveTab}
                   onOpenQuickNote={() => window.daylight.app.openQuickNote()}
+                  onOpenCustomize={() => setCustomOpen(true)}
                 />
               )}
               {activeTab === 'week' && (
@@ -301,6 +318,104 @@ export const App: React.FC = () => {
               )}
             </AnimatePresence>
           </main>
+
+          <MobileBottomBar
+            vault={vault}
+            activeTab={activeTab}
+            onSelect={setActiveTab}
+            onQuickWater={() =>
+              updateVault((prev) => ({
+                ...prev,
+                waterLogs: {
+                  ...prev.waterLogs,
+                  [todayKey()]: (prev.waterLogs[todayKey()] ?? 0) + prev.settings.waterCupMl,
+                },
+              }))
+            }
+            onQuickQuran={() =>
+              updateVault((prev) => ({
+                ...prev,
+                quran: {
+                  ...prev.quran,
+                  currentPage: Math.min(604, prev.quran.currentPage + 1),
+                  wirdLogs: {
+                    ...prev.quran.wirdLogs,
+                    [todayKey()]: (prev.quran.wirdLogs[todayKey()] ?? 0) + 1,
+                  },
+                },
+              }))
+            }
+            onQuickTask={(title) =>
+              updateVault((prev) => ({
+                ...prev,
+                tasks: [
+                  ...prev.tasks,
+                  {
+                    id: uid('tsk'),
+                    title,
+                    completed: false,
+                    isTopThree: false,
+                    date: todayKey(),
+                    category: 'general',
+                    priority: 'medium',
+                    createdAt: Date.now(),
+                  },
+                ],
+              }))
+            }
+            onOpenNote={() => setActiveTab('notes')}
+          />
+
+          <CommandPalette
+            open={cmdOpen}
+            onClose={() => setCmdOpen(false)}
+            vault={vault}
+            onNavigate={setActiveTab}
+            onToggleTheme={toggleTheme}
+            onToggleLanguage={toggleLanguage}
+            onAddWater={() =>
+              updateVault((prev) => ({
+                ...prev,
+                waterLogs: {
+                  ...prev.waterLogs,
+                  [todayKey()]: (prev.waterLogs[todayKey()] ?? 0) + prev.settings.waterCupMl,
+                },
+              }))
+            }
+            onOpenCustomize={() => setCustomOpen(true)}
+            onOpenMobile={() => setMobileOpen(true)}
+          />
+
+          <CustomizeModal
+            open={customOpen}
+            onClose={() => setCustomOpen(false)}
+            vault={vault}
+            onUpdate={updateVault}
+          />
+
+          <MobileQRModal
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            vault={vault}
+            onImportSyncJson={(raw) => {
+              try {
+                const parsed = JSON.parse(raw) as VaultData;
+                if (parsed && parsed.profile && parsed.settings) {
+                  const merged: VaultData = {
+                    ...parsed,
+                    settings: {
+                      ...parsed.settings,
+                      modules: { ...DEFAULT_MODULES, ...(parsed.settings.modules ?? {}) },
+                    },
+                  };
+                  setVault(merged);
+                  persistVault(merged);
+                }
+              } catch {
+                alert('Invalid sync JSON.');
+              }
+            }}
+          />
         </div>
       )}
     </div>
