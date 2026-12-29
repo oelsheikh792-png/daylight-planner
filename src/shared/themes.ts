@@ -1,0 +1,181 @@
+import type { ResolvedSeason, WallpaperPreset } from './types';
+
+export interface SeasonThemeMeta {
+  id: ResolvedSeason;
+  labelEn: string;
+  labelAr: string;
+  badgeEn: string;
+  badgeAr: string;
+  particles: 'petals' | 'motes' | 'leaves' | 'snow' | 'stars' | 'sparkles' | 'fairy-snow';
+  tintLight: string;
+  tintDark: string;
+  accentHex: string;
+  accentSoft: string;
+}
+
+export const SEASON_THEMES: Record<ResolvedSeason, SeasonThemeMeta> = {
+  spring: {
+    id: 'spring',
+    labelEn: 'Spring',
+    labelAr: 'الربيع',
+    badgeEn: 'Spring Bloom',
+    badgeAr: 'أجواء الربيع',
+    particles: 'petals',
+    tintLight: 'rgba(255, 245, 247, 0.30)',
+    tintDark: 'rgba(18, 22, 34, 0.56)',
+    accentHex: '#e06b8b',
+    accentSoft: 'rgba(224, 107, 139, 0.16)',
+  },
+  summer: {
+    id: 'summer',
+    labelEn: 'Summer',
+    labelAr: 'الصيف',
+    badgeEn: 'Summer Breeze',
+    badgeAr: 'نسيم الصيف',
+    particles: 'motes',
+    tintLight: 'rgba(240, 250, 252, 0.25)',
+    tintDark: 'rgba(10, 25, 38, 0.58)',
+    accentHex: '#0ea5b7',
+    accentSoft: 'rgba(14, 165, 183, 0.16)',
+  },
+  autumn: {
+    id: 'autumn',
+    labelEn: 'Autumn',
+    labelAr: 'الخريف',
+    badgeEn: 'Autumn Gold',
+    badgeAr: 'دفء الخريف',
+    particles: 'leaves',
+    tintLight: 'rgba(255, 248, 238, 0.28)',
+    tintDark: 'rgba(28, 20, 16, 0.58)',
+    accentHex: '#d97706',
+    accentSoft: 'rgba(217, 119, 6, 0.16)',
+  },
+  winter: {
+    id: 'winter',
+    labelEn: 'Winter',
+    labelAr: 'الشتاء',
+    badgeEn: 'Winter Mist',
+    badgeAr: 'سكون الشتاء',
+    particles: 'snow',
+    tintLight: 'rgba(240, 246, 255, 0.28)',
+    tintDark: 'rgba(11, 18, 36, 0.45)',
+    accentHex: '#4f7bd9',
+    accentSoft: 'rgba(79, 123, 217, 0.16)',
+  },
+  ramadan: {
+    id: 'ramadan',
+    labelEn: 'Ramadan',
+    labelAr: 'رمضان',
+    badgeEn: 'Ramadan Kareem',
+    badgeAr: 'رمضان كريم',
+    particles: 'stars',
+    tintLight: 'rgba(235, 238, 255, 0.22)',
+    tintDark: 'rgba(12, 16, 36, 0.42)',
+    accentHex: '#d4a13c',
+    accentSoft: 'rgba(212, 161, 60, 0.18)',
+  },
+  eid: {
+    id: 'eid',
+    labelEn: 'Eid',
+    labelAr: 'العيد',
+    badgeEn: 'Eid Mubarak',
+    badgeAr: 'عيد مبارك',
+    particles: 'sparkles',
+    tintLight: 'rgba(255, 246, 234, 0.26)',
+    tintDark: 'rgba(30, 20, 28, 0.54)',
+    accentHex: '#c98a2e',
+    accentSoft: 'rgba(201, 138, 46, 0.18)',
+  },
+  christmas: {
+    id: 'christmas',
+    labelEn: 'Christmas & New Year',
+    labelAr: 'الكريسماس ورأس السنة',
+    badgeEn: 'Season’s Greetings',
+    badgeAr: 'موسم الأعياد',
+    particles: 'fairy-snow',
+    tintLight: 'rgba(236, 242, 255, 0.24)',
+    tintDark: 'rgba(14, 22, 38, 0.46)',
+    accentHex: '#c84b4b',
+    accentSoft: 'rgba(200, 75, 75, 0.15)',
+  },
+};
+
+export const ACCENT_PALETTES = {
+  ocean: { light: '#2563eb', dark: '#60a5fa', soft: 'rgba(37, 99, 235, 0.14)', labelEn: 'Ocean Blue', labelAr: 'أزرق محيطي' },
+  ember: { light: '#ea580c', dark: '#fb923c', soft: 'rgba(234, 88, 12, 0.14)', labelEn: 'Warm Ember', labelAr: 'جمر دافئ' },
+  sage: { light: '#059669', dark: '#34d399', soft: 'rgba(5, 150, 105, 0.14)', labelEn: 'Fresh Sage', labelAr: 'أخضر هادئ' },
+  amber: { light: '#d97706', dark: '#fbbf24', soft: 'rgba(217, 119, 6, 0.14)', labelEn: 'Golden Amber', labelAr: 'عنبر ذهبي' },
+  iris: { light: '#6366f1', dark: '#a5b4fc', soft: 'rgba(99, 102, 241, 0.14)', labelEn: 'Soft Iris', labelAr: 'بنفسجي ناعم' },
+} as const;
+
+export function resolveSeason(
+  preset: WallpaperPreset,
+  date: Date,
+  hijri?: { monthNumber: number; day: number }
+): ResolvedSeason {
+  if (preset !== 'auto') return preset;
+
+  // Special occasions take priority when auto-detecting:
+  if (hijri) {
+    // Ramadan (month 9)
+    if (hijri.monthNumber === 9) return 'ramadan';
+    // Eid al-Fitr (1-4 Shawwal)
+    if (hijri.monthNumber === 10 && hijri.day >= 1 && hijri.day <= 4) return 'eid';
+    // Eid al-Adha (9-13 Dhu al-Hijjah)
+    if (hijri.monthNumber === 12 && hijri.day >= 9 && hijri.day <= 13) return 'eid';
+  }
+
+  const m = date.getMonth() + 1;
+  const d = date.getDate();
+
+  // Christmas / New Year window: Dec 18 – Jan 3
+  if ((m === 12 && d >= 18) || (m === 1 && d <= 3)) {
+    return 'christmas';
+  }
+
+  if (m >= 3 && m <= 5) return 'spring';
+  if (m >= 6 && m <= 8) return 'summer';
+  if (m >= 9 && m <= 11) return 'autumn';
+  return 'winter';
+}
+
+export const LEAGUE_CATALOG = [
+  { slug: 'eng.1', name: 'Premier League', nameAr: 'الدوري الإنجليزي', region: 'EU', big: true },
+  { slug: 'uefa.champions', name: 'Champions League', nameAr: 'دوري أبطال أوروبا', region: 'EU', big: true },
+  { slug: 'esp.1', name: 'La Liga', nameAr: 'الدوري الإسباني', region: 'EU', big: true },
+  { slug: 'ita.1', name: 'Serie A', nameAr: 'الدوري الإيطالي', region: 'EU', big: true },
+  { slug: 'ger.1', name: 'Bundesliga', nameAr: 'الدوري الألماني', region: 'EU', big: true },
+  { slug: 'fra.1', name: 'Ligue 1', nameAr: 'الدوري الفرنسي', region: 'EU', big: false },
+  { slug: 'uefa.europa', name: 'Europa League', nameAr: 'الدوري الأوروبي', region: 'EU', big: false },
+  { slug: 'egy.1', name: 'Egyptian Premier League', nameAr: 'الدوري المصري الممتاز', region: 'ARAB', big: true },
+  { slug: 'caf.champions', name: 'CAF Champions League', nameAr: 'دوري أبطال إفريقيا', region: 'ARAB', big: true },
+  { slug: 'ksa.1', name: 'Saudi Pro League', nameAr: 'دوري روشن السعودي', region: 'ARAB', big: false },
+  { slug: 'fifa.world', name: 'International / FIFA', nameAr: 'البطولات الدولية', region: 'INTL', big: true },
+] as const;
+
+export const CITY_PRESETS = [
+  { city: 'Cairo', country: 'Egypt', lat: 30.0444, lon: 31.2357, method: 5 },
+  { city: 'Alexandria', country: 'Egypt', lat: 31.2001, lon: 29.9187, method: 5 },
+  { city: 'Giza', country: 'Egypt', lat: 30.0131, lon: 31.2089, method: 5 },
+  { city: 'Mansoura', country: 'Egypt', lat: 31.0409, lon: 31.3785, method: 5 },
+  { city: 'Riyadh', country: 'Saudi Arabia', lat: 24.7136, lon: 46.6753, method: 4 },
+  { city: 'Jeddah', country: 'Saudi Arabia', lat: 21.4858, lon: 39.1925, method: 4 },
+  { city: 'Dubai', country: 'UAE', lat: 25.2048, lon: 55.2708, method: 16 },
+  { city: 'Doha', country: 'Qatar', lat: 25.2854, lon: 51.531, method: 10 },
+  { city: 'Amman', country: 'Jordan', lat: 31.9539, lon: 35.9106, method: 23 },
+  { city: 'London', country: 'UK', lat: 51.5072, lon: -0.1276, method: 3 },
+  { city: 'New York', country: 'USA', lat: 40.7128, lon: -74.006, method: 2 },
+  { city: 'Toronto', country: 'Canada', lat: 43.6532, lon: -79.3832, method: 2 },
+  { city: 'Berlin', country: 'Germany', lat: 52.52, lon: 13.405, method: 3 },
+  { city: 'Istanbul', country: 'Turkey', lat: 41.0082, lon: 28.9784, method: 13 },
+];
+
+export const PRAYER_METHODS = [
+  { id: 5, labelEn: 'Egyptian General Authority of Survey', labelAr: 'الهيئة المصرية العامة للمساحة' },
+  { id: 4, labelEn: 'Umm Al-Qura University, Makkah', labelAr: 'جامعة أم القرى - مكة' },
+  { id: 3, labelEn: 'Muslim World League (MWL)', labelAr: 'رابطة العالم الإسلامي' },
+  { id: 2, labelEn: 'Islamic Society of North America (ISNA)', labelAr: 'أمريكا الشمالية (ISNA)' },
+  { id: 16, labelEn: 'Dubai / UAE', labelAr: 'دبي / الإمارات' },
+  { id: 10, labelEn: 'Qatar', labelAr: 'قطر' },
+  { id: 13, labelEn: 'Diyanet, Turkey', labelAr: 'تركيا (Diyanet)' },
+];

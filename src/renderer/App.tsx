@@ -1,0 +1,300 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'framer-motion';
+import type {
+  AuthStatus,
+  FootballResponse,
+  Language,
+  NavTab,
+  PrayerTimesData,
+  ThemeMode,
+  VaultData,
+  WeatherData,
+} from '@shared/types';
+import { ACCENT_PALETTES, SEASON_THEMES, resolveSeason } from '@shared/themes';
+import { todayKey } from '@shared/defaults';
+import { getWallpaperUrl } from './utils/wallpapers';
+import { AmbientCanvas } from './components/AmbientCanvas';
+import { TopNav } from './components/TopNav';
+import { AuthScreen } from './components/AuthScreen';
+import { TodayView } from './views/TodayView';
+import { WeekCalendarView } from './views/WeekCalendarView';
+import { HealthView } from './views/HealthView';
+import { CoursesExamsView } from './views/CoursesExamsView';
+import { QuranHifzView } from './views/QuranHifzView';
+import { FootballView } from './views/FootballView';
+import { NotesView } from './views/NotesView';
+import { SettingsVaultView } from './views/SettingsVaultView';
+
+export const App: React.FC = () => {
+  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
+  const [vault, setVault] = useState<VaultData | null>(null);
+  const [activeTab, setActiveTab] = useState<NavTab>('today');
+  const [preAuthTheme, setPreAuthTheme] = useState<ThemeMode>('light');
+  const [preAuthLang, setPreAuthLang] = useState<Language>('en');
+
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [prayers, setPrayers] = useState<PrayerTimesData | null>(null);
+  const [football, setFootball] = useState<FootballResponse | null>(null);
+
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestVaultRef = useRef<VaultData | null>(null);
+
+  const themeMode: ThemeMode = vault?.settings.themeMode ?? preAuthTheme;
+  const language: Language = vault?.settings.language ?? preAuthLang;
+  const isDark = themeMode === 'dark';
+
+  // Apply root dark class, dir (RTL/LTR), lang, and accent CSS variables
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('dark', isDark);
+    root.dir = language === 'ar' ? 'rtl' : 'ltr';
+    root.lang = language;
+    const accentKey = vault?.settings.accentColor ?? 'ocean';
+    const pal = ACCENT_PALETTES[accentKey] ?? ACCENT_PALETTES.ocean;
+    root.style.setProperty('--accent', isDark ? pal.dark : pal.light);
+    root.style.setProperty('--accent-soft', pal.soft);
+  }, [isDark, language, vault?.settings.accentColor]);
+
+  // Initial auth bootstrap & IPC subscriptions
+  useEffect(() => {
+    window.daylight.auth.status().then(async (status) => {
+      setAuthStatus(status);
+      if (status.unlocked) {
+        const v = await window.daylight.vault.get();
+        setVault(v);
+        latestVaultRef.current = v;
+      }
+    });
+
+    const unsubUpdate = window.daylight.vault.onUpdated((updated) => {
+      setVault(updated);
+      latestVaultRef.current = updated;
+    });
+    const unsubLocked = window.daylight.vault.onLocked((status) => {
+      setAuthStatus(status);
+      setVault(null);
+      latestVaultRef.current = null;
+    });
+
+    // Quick keyboard lock: Ctrl+L
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        window.daylight.auth.lock();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+
+    return () => {
+      unsubUpdate();
+      unsubLocked();
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
+
+  // Debounced encrypted vault persistence (keeps UI silky smooth!)
+  const persistVault = useCallback((next: VaultData) => {
+    latestVaultRef.current = next;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      window.daylight.vault.save(next).catch(() => {});
+    }, 280);
+  }, []);
+
+  const updateVault = useCallback(
+    (updater: (prev: VaultData) => VaultData) => {
+      setVault((prev) => {
+        if (!prev) return prev;
+        const next = updater(prev);
+        persistVault(next);
+        return next;
+      });
+    },
+    [persistVault]
+  );
+
+  // Fetch live Weather, Prayer Times & Football Fixtures in background (never blocks UI)
+  const refreshLiveData = useCallback(
+    async (v: VaultData, force = false) => {
+      const today = todayKey();
+      const { latitude, longitude, prayerMethod } = v.profile;
+      const { enabledLeagues, favoriteTeams } = v.settings.football;
+
+      const [wRes, pRes, fRes] = await Promise.allSettled([
+        window.daylight.services.weather(latitude, longitude, force),
+        window.daylight.services.prayers(today, latitude, longitude, prayerMethod, force),
+        window.daylight.services.football(today, enabledLeagues, favoriteTeams, force),
+      ]);
+
+      if (wRes.status === 'fulfilled' && wRes.value) setWeather(wRes.value);
+      if (pRes.status === 'fulfilled') setPrayers(pRes.value);
+      if (fRes.status === 'fulfilled') setFootball(fRes.value);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!vault) return;
+    refreshLiveData(vault, false);
+    const interval = setInterval(() => {
+      if (latestVaultRef.current) refreshLiveData(latestVaultRef.current, false);
+    }, 15 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [
+    Boolean(vault),
+    vault?.profile.latitude,
+    vault?.profile.longitude,
+    vault?.profile.prayerMethod,
+  ]);
+
+  const season = useMemo(
+    () =>
+      resolveSeason(
+        vault?.settings.wallpaperPreset ?? 'auto',
+        new Date(),
+        prayers?.hijri
+      ),
+    [vault?.settings.wallpaperPreset, prayers?.hijri]
+  );
+  const seasonMeta = SEASON_THEMES[season];
+  const wallpaperUrl = getWallpaperUrl(season, isDark);
+
+  const toggleTheme = () => {
+    if (!vault) {
+      setPreAuthTheme((m) => (m === 'light' ? 'dark' : 'light'));
+    } else {
+      updateVault((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          themeMode: prev.settings.themeMode === 'light' ? 'dark' : 'light',
+        },
+      }));
+    }
+  };
+
+  const toggleLanguage = () => {
+    if (!vault) {
+      setPreAuthLang((l) => (l === 'en' ? 'ar' : 'en'));
+    } else {
+      updateVault((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          language: prev.settings.language === 'en' ? 'ar' : 'en',
+        },
+      }));
+    }
+  };
+
+  return (
+    <div className="relative h-screen w-screen overflow-hidden flex flex-col">
+      {/* Dynamic Seasonal / Occasion / Day-Night Wallpaper */}
+      <div
+        className="fixed inset-0 z-0 bg-cover bg-center transition-all duration-700"
+        style={{ backgroundImage: `url(${wallpaperUrl})` }}
+        aria-hidden="true"
+      />
+      <div
+        className="fixed inset-0 z-0 transition-colors duration-500"
+        style={{ background: isDark ? seasonMeta.tintDark : seasonMeta.tintLight }}
+        aria-hidden="true"
+      />
+
+      {/* Ambient GPU-light Particle Animation Layer */}
+      <AmbientCanvas
+        season={season}
+        isDark={isDark}
+        animationLevel={vault?.settings.animationLevel ?? 'full'}
+        weatherCode={weather?.weatherCode}
+      />
+
+      {!authStatus ? (
+        <div className="relative z-20 flex-1 flex items-center justify-center text-sm font-medium">
+          Loading Daylight...
+        </div>
+      ) : !authStatus.unlocked || !vault ? (
+        <AuthScreen
+          status={authStatus}
+          language={language}
+          themeMode={themeMode}
+          onToggleLanguage={toggleLanguage}
+          onToggleTheme={toggleTheme}
+          onAuthenticated={(status, loadedVault) => {
+            setAuthStatus(status);
+            setVault(loadedVault);
+            latestVaultRef.current = loadedVault;
+          }}
+        />
+      ) : (
+        <>
+          <TopNav
+            activeTab={activeTab}
+            onSelect={setActiveTab}
+            themeMode={themeMode}
+            onToggleTheme={toggleTheme}
+            language={language}
+            onToggleLanguage={toggleLanguage}
+            seasonBadge={language === 'ar' ? seasonMeta.badgeAr : seasonMeta.badgeEn}
+            onOpenQuickNote={() => window.daylight.app.openQuickNote()}
+            onLock={() => window.daylight.auth.lock()}
+          />
+
+          <main className="relative z-10 flex-1 scroll-area">
+            <AnimatePresence mode="wait">
+              {activeTab === 'today' && (
+                <TodayView
+                  key="today"
+                  vault={vault}
+                  onUpdate={updateVault}
+                  weather={weather}
+                  prayers={prayers}
+                  football={football}
+                  onRefreshLive={() => refreshLiveData(vault, true)}
+                  onNavigate={setActiveTab}
+                  onOpenQuickNote={() => window.daylight.app.openQuickNote()}
+                />
+              )}
+              {activeTab === 'week' && (
+                <WeekCalendarView key="week" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'health' && (
+                <HealthView key="health" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'courses' && (
+                <CoursesExamsView key="courses" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'quran' && (
+                <QuranHifzView key="quran" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'football' && (
+                <FootballView
+                  key="football"
+                  vault={vault}
+                  onUpdate={updateVault}
+                  initialData={football}
+                />
+              )}
+              {activeTab === 'notes' && (
+                <NotesView key="notes" vault={vault} onUpdate={updateVault} />
+              )}
+              {activeTab === 'settings' && (
+                <SettingsVaultView
+                  key="settings"
+                  vault={vault}
+                  authStatus={authStatus}
+                  onUpdate={updateVault}
+                  onReplaceVault={(next) => {
+                    setVault(next);
+                    latestVaultRef.current = next;
+                  }}
+                  onAuthStatusChange={setAuthStatus}
+                />
+              )}
+            </AnimatePresence>
+          </main>
+        </>
+      )}
+    </div>
+  );
+};

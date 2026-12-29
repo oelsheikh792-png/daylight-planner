@@ -1,0 +1,208 @@
+@import "tailwindcss";
+
+:root {
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-shadow: 0 12px 36px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --ink-primary: #141c2c;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --surface-subtle: rgba(15, 23, 42, 0.05);
+  --surface-hover: rgba(15, 23, 42, 0.08);
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.13);
+  --ring-track: rgba(15, 23, 42, 0.1);
+}
+
+.dark {
+  --glass-bg: rgba(14, 21, 36, 0.66);
+  --glass-bg-strong: rgba(16, 24, 42, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 16px 42px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --surface-subtle: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.11);
+  --accent: #60a5fa;
+  --accent-soft: rgba(96, 165, 250, 0.18);
+  --ring-track: rgba(255, 255, 255, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: var(--ink-primary);
+  background: #e9f0f8;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background: #0b1222;
+}
+
+[dir='rtl'] body {
+  font-family: 'Segoe UI', 'Tahoma', system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: 'Georgia', 'Palatino Linotype', 'Book Antiqua', serif;
+  letter-spacing: -0.02em;
+}
+
+[dir='rtl'] .font-display {
+  font-family: 'Segoe UI', 'Traditional Arabic', 'Tahoma', serif;
+  letter-spacing: 0;
+}
+
+.font-quran {
+  font-family: 'Traditional Arabic', 'Scheherazade New', 'Amiri', 'Segoe UI', serif;
+  line-height: 2.1;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 22px;
+  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
+}
+
+.glass-card-strong {
+  background: var(--glass-bg-strong);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  border-radius: 24px;
+}
+
+.glass-pill {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+
+.glass-input {
+  background: var(--surface-subtle);
+  border: 1px solid var(--glass-border);
+  color: var(--ink-primary);
+  border-radius: 14px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.glass-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.glass-input::placeholder {
+  color: var(--ink-muted);
+}
+
+/* Smooth custom scrollbar */
+.scroll-area {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+}
+.scroll-area::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+.scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-area::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.28);
+  border-radius: 999px;
+}
+.scroll-area::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.48);
+}
+
+/* Liquid wave animation inside Water widget */
+@keyframes waveSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.water-wave {
+  animation: waveSlide 4.6s linear infinite;
+}
+
+.water-wave-slow {
+  animation: waveSlide 7.2s linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .water-wave,
+  .water-wave-slow {
+    animation: none;
+  }
+}
+
+/* Draggable region for frameless quick-note window */
+.drag-region {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Subtle habit pastel tiles inspired by Reel 2 */
+.habit-coral { background: rgba(254, 215, 215, 0.72); border-color: rgba(239, 68, 68, 0.24); }
+.habit-amber { background: rgba(254, 243, 199, 0.76); border-color: rgba(217, 119, 6, 0.24); }
+.habit-mint  { background: rgba(209, 250, 229, 0.72); border-color: rgba(5, 150, 105, 0.24); }
+.habit-sky   { background: rgba(219, 234, 254, 0.74); border-color: rgba(37, 99, 235, 0.24); }
+.habit-lavender { background: rgba(237, 233, 254, 0.74); border-color: rgba(124, 58, 237, 0.24); }
+.habit-slate { background: rgba(226, 232, 240, 0.72); border-color: rgba(71, 85, 105, 0.24); }
+
+.dark .habit-coral { background: rgba(127, 29, 29, 0.34); border-color: rgba(248, 113, 113, 0.28); }
+.dark .habit-amber { background: rgba(120, 53, 15, 0.34); border-color: rgba(251, 191, 36, 0.28); }
+.dark .habit-mint  { background: rgba(6, 78, 59, 0.36); border-color: rgba(52, 211, 153, 0.28); }
+.dark .habit-sky   { background: rgba(30, 58, 138, 0.36); border-color: rgba(96, 165, 250, 0.28); }
+.dark .habit-lavender { background: rgba(76, 29, 149, 0.36); border-color: rgba(167, 139, 250, 0.28); }
+.dark .habit-slate { background: rgba(51, 65, 85, 0.42); border-color: rgba(148, 163, 184, 0.28); }
+
+/* Sticky note colors */
+.note-butter { background: rgba(254, 249, 195, 0.88); color: #362e07; }
+.note-blush  { background: rgba(255, 228, 230, 0.88); color: #4c111f; }
+.note-mint   { background: rgba(209, 250, 229, 0.88); color: #064e3b; }
+.note-sky    { background: rgba(224, 242, 254, 0.88); color: #0c4a6e; }
+.note-lavender { background: rgba(237, 233, 254, 0.88); color: #3b0764; }
+.note-sand   { background: rgba(254, 243, 199, 0.88); color: #451a03; }
+
+.dark .note-butter { background: rgba(113, 93, 22, 0.52); color: #fef9c3; }
+.dark .note-blush  { background: rgba(122, 34, 52, 0.52); color: #ffe4e6; }
+.dark .note-mint   { background: rgba(12, 82, 62, 0.52); color: #d1fae5; }
+.dark .note-sky    { background: rgba(14, 70, 108, 0.52); color: #e0f2fe; }
+.dark .note-lavender { background: rgba(74, 38, 118, 0.52); color: #ede9fe; }
+.dark .note-sand   { background: rgba(112, 64, 24, 0.52); color: #fef3c7; }
