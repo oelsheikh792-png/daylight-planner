@@ -303,8 +303,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
             style={{
               background:
                 vault.settings.themeMode === 'dark'
-                  ? 'radial-gradient(circle at 85% 20%, rgba(16,185,129,0.14), transparent 55%), linear-gradient(180deg, rgba(16,24,22,0.92), rgba(11,16,15,0.96))'
-                  : 'radial-gradient(circle at 85% 20%, rgba(16,185,129,0.10), transparent 55%), linear-gradient(180deg, rgba(255,255,255,0.95), rgba(242,248,245,0.96))',
+                  ? 'radial-gradient(circle at 85% 20%, var(--accent-soft), transparent 55%), linear-gradient(180deg, rgba(16,22,21,0.92), rgba(11,15,14,0.96))'
+                  : 'radial-gradient(circle at 85% 20%, var(--accent-soft), transparent 55%), linear-gradient(180deg, rgba(255,255,255,0.95), rgba(244,248,246,0.96))',
             }}
           />
 
@@ -415,7 +415,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <span>{isAr ? 'مجموع العادات' : 'Top Habit Streak'}</span>
             <span className="font-bold inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
               <Flame className="w-3.5 h-3.5" />
-              <AnimatedNumber value={maxStreak} suffix={` ${t.common.days}`} />
+              <AnimatedNumber value={maxStreak} suffix={` ${maxStreak === 1 ? t.common.day : t.common.days}`} />
             </span>
           </div>
         </StaggerCard>
@@ -455,7 +455,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             </div>
             <div className="text-2xl font-bold mt-1" style={{ color: 'var(--ink-primary)' }}>
               {daysToNextExam !== null ? (
-                <AnimatedNumber value={daysToNextExam} suffix={` ${t.common.days}`} />
+                <AnimatedNumber value={daysToNextExam} suffix={` ${daysToNextExam === 1 ? t.common.day : t.common.days}`} />
               ) : (
                 '—'
               )}
@@ -746,7 +746,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400">
                 <Flame className="w-3.5 h-3.5" />
                 <span className="tabular">
-                  {Math.max(0, ...vault.habits.map((h) => computeStreak(h.history, today)))} {t.common.days}
+                  {maxStreak} {maxStreak === 1 ? t.common.day : t.common.days}
                 </span>
               </span>
             </div>

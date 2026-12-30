@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Home,
   CalendarDays,
@@ -38,6 +38,15 @@ export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
   const modules: EnabledModules = { ...DEFAULT_MODULES, ...(vault.settings.modules ?? {}) };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [taskText, setTaskText] = useState('');
+
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSheetOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheetOpen]);
 
   const items: { id: NavTab; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
     { id: 'today', icon: Home, label: isAr ? 'اليوم' : 'Today' },

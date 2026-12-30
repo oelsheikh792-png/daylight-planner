@@ -401,7 +401,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
                   <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                   <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: 'var(--ink-secondary)' }} axisLine={false} tickLine={false} width={110} />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="hours" name="Hours" radius={[0, 8, 8, 0]} fill="#8b5cf6" />
+                  <Bar dataKey="hours" name="Hours" radius={[0, 8, 8, 0]} fill="#8b5cf6" maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -431,7 +431,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={30} />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="waterL" name="Water (L)" fill="#38bdf8" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="waterL" name="Water (L)" fill="#38bdf8" radius={[6, 6, 0, 0]} maxBarSize={28} />
                   <Line type="monotone" dataKey="sleepH" name="Sleep (h)" stroke="#a78bfa" strokeWidth={2.2} dot={{ r: 3 }} />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -460,7 +460,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                   <YAxis domain={[0, 5]} ticks={[0, 1, 2, 3, 4, 5]} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={24} />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="prayersDone" name="Prayers" radius={[6, 6, 0, 0]}>
+                  <Bar dataKey="prayersDone" name="Prayers" radius={[6, 6, 0, 0]} maxBarSize={28}>
                     {dailySeries.map((d) => (
                       <Cell key={d.key} fill={d.prayersDone === 5 ? '#10b981' : d.prayersDone > 0 ? 'rgba(16,185,129,0.5)' : 'rgba(127,144,139,0.18)'} />
                     ))}
@@ -492,7 +492,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={28} />
                   <Tooltip contentStyle={tooltipStyle} />
-                  <Bar dataKey="quranPages" name="Pages" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="quranPages" name="Pages" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

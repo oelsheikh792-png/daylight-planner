@@ -148,8 +148,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <motion.div
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.94 }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0 cursor-pointer border border-emerald-400/30 text-emerald-300"
-                style={{ background: 'rgba(16, 185, 129, 0.14)' }}
+                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0 cursor-pointer border"
+                style={{
+                  background: 'var(--accent-soft)',
+                  borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
+                  color: 'var(--accent)',
+                }}
                 onClick={() => handleNav('today')}
                 title={profileName}
               >
@@ -231,16 +235,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     className={`relative z-0 w-full flex items-center ${
                       slim ? 'justify-center px-0 py-2.5' : 'justify-between px-3 py-2'
                     } rounded-xl text-[13px] font-medium transition-colors ${
-                      active ? 'text-emerald-300 font-semibold' : 'text-white/72 hover:bg-white/8 hover:text-white'
+                      active ? 'font-semibold' : 'text-white/72 hover:bg-white/8 hover:text-white'
                     }`}
+                    style={active ? { color: 'var(--accent)' } : undefined}
                   >
                     {active && (
                       <motion.span
                         layoutId={isMobileDrawer ? 'sidebarMobileActive' : 'sidebarActivePill'}
                         className="absolute inset-0 rounded-xl shadow-sm"
                         style={{
-                          background: 'rgba(16, 185, 129, 0.16)',
-                          border: '1px solid rgba(16, 185, 129, 0.34)',
+                          background: 'var(--accent-soft)',
+                          border: '1px solid color-mix(in srgb, var(--accent) 36%, transparent)',
                         }}
                         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                       />
@@ -346,18 +351,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Tinted Frosted Sidebar (Dashboard V63 aesthetic) */}
+      {/* Desktop Tinted Frosted Sidebar (auto-collapses to drawer below lg for spacious tablet view) */}
       <aside
         style={sidebarSurfaceStyle}
-        className={`hidden md:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 rounded-2xl transition-[width] duration-300 ease-out ${
+        className={`hidden lg:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 rounded-2xl transition-[width] duration-300 ease-out ${
           collapsed ? 'w-[74px]' : 'w-[248px]'
         }`}
       >
         {sidebarContent(false)}
       </aside>
 
-      {/* Mobile Compact Header Trigger */}
-      <div className="md:hidden relative z-20 flex items-center justify-between px-3 pt-3 pb-1">
+      {/* Tablet & Mobile Compact Header Trigger */}
+      <div className="lg:hidden relative z-20 flex items-center justify-between px-3 pt-3 pb-1">
         <button
           onClick={() => setMobileOpen(true)}
           className="glass-pill h-10 px-3 rounded-full flex items-center gap-2 text-xs font-bold"
@@ -389,7 +394,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="md:hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex"
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex"
             onClick={() => setMobileOpen(false)}
           >
             <motion.aside
