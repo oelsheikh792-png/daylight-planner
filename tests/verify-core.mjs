@@ -64,14 +64,19 @@ try {
   assert.match(prayers.timings.Maghrib, /^\d{2}:\d{2}$/);
   assert.equal(prayers.source, 'offline-calc');
 
-  // 5. Seasonal & occasion auto-detection
-  assert.equal(resolveSeason('auto', new Date(2026, 3, 10)), 'spring');
-  assert.equal(resolveSeason('auto', new Date(2026, 6, 10)), 'summer');
-  assert.equal(resolveSeason('auto', new Date(2026, 9, 10)), 'autumn');
-  assert.equal(resolveSeason('auto', new Date(2026, 11, 25)), 'christmas');
-  assert.equal(resolveSeason('auto', new Date(2026, 2, 1), { monthNumber: 9, day: 12 }), 'ramadan');
-  assert.equal(resolveSeason('auto', new Date(2026, 2, 20), { monthNumber: 10, day: 1 }), 'eid');
-  assert.equal(resolveSeason('auto', new Date(2026, 4, 27), { monthNumber: 12, day: 10 }), 'eid');
+  // 5. Seasonal, Hijri occasion & custom occasion auto-detection
+  assert.equal(resolveSeason('auto', new Date(2026, 3, 10)).season, 'spring');
+  assert.equal(resolveSeason('auto', new Date(2026, 6, 10)).season, 'summer');
+  assert.equal(resolveSeason('auto', new Date(2026, 9, 10)).season, 'autumn');
+  assert.equal(resolveSeason('auto', new Date(2026, 11, 25)).season, 'christmas');
+  assert.equal(resolveSeason('auto', new Date(2026, 2, 1), { monthNumber: 9, day: 12 }).season, 'ramadan');
+  assert.equal(resolveSeason('auto', new Date(2026, 2, 20), { monthNumber: 10, day: 1 }).season, 'eid');
+  assert.equal(resolveSeason('auto', new Date(2026, 4, 27), { monthNumber: 12, day: 10 }).season, 'eid');
+  const customMatch = resolveSeason('auto', new Date(2026, 6, 14), undefined, [
+    { id: 'c1', name: 'Graduation', greetingEn: 'Happy Graduation!', greetingAr: 'مبروك التخرج', dateMMDD: '07-14', theme: 'eid' },
+  ]);
+  assert.equal(customMatch.season, 'eid');
+  assert.equal(customMatch.customGreetingEn, 'Happy Graduation!');
 
   // 6. Surah catalog completeness
   assert.equal(SURAHS.length, 114);

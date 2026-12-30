@@ -1,12 +1,12 @@
 {
-  "name": "Personal Planner",
-  "short_name": "Planner",
-  "description": "Personal, customizable, bilingual (EN/AR) planner for daily tasks, finals, gym, water, vitamins, prayers, Quran/Hifz, football & notes.",
+  "name": "MY LIFE OS",
+  "short_name": "Life OS",
+  "description": "Dark-first, bilingual (EN/AR) personal life operating system for daily focus, analytics, finals, gym, water, prayers, Quran/Hifz, football & notes.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#f6eef0",
-  "theme_color": "#7b1e3a",
+  "background_color": "#090c0b",
+  "theme_color": "#10b981",
   "icons": [
     {
       "src": "./icon-256.png",

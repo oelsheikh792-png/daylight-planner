@@ -258,16 +258,18 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
 
       {/* Hero Next Final Live Countdown */}
       {nextExam && nextCd && (
-        <StaggerCard className="glass-card p-5 border-amber-500/35 relative overflow-hidden">
+        <StaggerCard className="glass-card p-5 relative overflow-hidden" >
           <div
-            className="pointer-events-none absolute -top-20 -end-20 w-64 h-64 rounded-full blur-3xl opacity-25"
-            style={{ background: 'linear-gradient(135deg, #f59e0b, #ef4444)' }}
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background: 'radial-gradient(circle at 90% 10%, rgba(139,92,246,0.16), transparent 55%)',
+            }}
           />
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300">
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-lg" style={{ background: 'var(--accent-violet-soft)', color: 'var(--accent-violet)' }}>
                 <Flame className="w-3.5 h-3.5" />
-                {isAr ? 'الامتحان القادم' : 'Next Final'} · {t.courses[nextExam.type]}
+                {isAr ? 'الامتحان القادم' : 'Next final'} / {t.courses[nextExam.type]}
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold">{nextExam.title}</h2>
               <div className="flex flex-wrap items-center gap-3 text-xs font-medium" style={{ color: 'var(--ink-secondary)' }}>
@@ -291,12 +293,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
               ].map((box) => (
                 <div
                   key={box.lbl}
-                  className="min-w-[68px] text-center py-2.5 px-3 rounded-2xl bg-amber-500/15 border border-amber-500/30"
+                  className="min-w-[68px] text-center py-2.5 px-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--glass-border)]"
                 >
-                  <div className="text-2xl sm:text-3xl font-bold leading-none text-amber-800 dark:text-amber-200">
+                  <div className="text-2xl sm:text-3xl font-bold leading-none" style={{ color: 'var(--accent-violet)' }}>
                     <AnimatedNumber value={box.val} />
                   </div>
-                  <div className="text-[10px] font-semibold uppercase mt-1 text-amber-800/80 dark:text-amber-300/80">
+                  <div className="text-[11px] font-medium mt-1" style={{ color: 'var(--ink-muted)' }}>
                     {box.lbl}
                   </div>
                 </div>
@@ -309,13 +311,13 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
       {/* KPI Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: isAr ? 'امتحانات متبقية' : 'Remaining', value: upcoming.length, suffix: '', color: 'text-amber-600 dark:text-amber-400' },
-          { label: isAr ? 'منتهية' : 'Completed', value: completedCount, suffix: '', color: 'text-emerald-600 dark:text-emerald-400' },
-          { label: isAr ? 'تقدم المراجعة' : 'Topics Ready', value: revisionPct, suffix: '%', color: 'text-blue-600 dark:text-blue-400' },
-          { label: isAr ? 'ساعات المذاكرة' : 'Study Logged', value: totalStudyHours, decimals: 1, suffix: 'h', color: 'text-indigo-600 dark:text-indigo-400' },
+          { label: isAr ? 'امتحانات متبقية' : 'Remaining', value: upcoming.length, suffix: '', color: 'text-emerald-400' },
+          { label: isAr ? 'منتهية' : 'Completed', value: completedCount, suffix: '', color: 'text-lime-400' },
+          { label: isAr ? 'تقدم المراجعة' : 'Topics ready', value: revisionPct, suffix: '%', color: 'text-violet-400' },
+          { label: isAr ? 'ساعات المذاكرة' : 'Study logged', value: totalStudyHours, decimals: 1, suffix: 'h', color: 'text-sky-400' },
         ].map((kpi) => (
           <StaggerCard key={kpi.label} className="glass-card p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+            <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
               {kpi.label}
             </div>
             <div className={`text-2xl font-bold mt-1 ${kpi.color}`}>
@@ -324,6 +326,20 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
           </StaggerCard>
         ))}
       </div>
+
+      {/* Real Study Focus Timer (logs directly into selected exam → Analytics chart) */}
+      <FocusTimerCard
+        exams={upcoming}
+        isAr={isAr}
+        onLogMinutes={(examId, mins) => {
+          onUpdate((prev) => ({
+            ...prev,
+            exams: prev.exams.map((x) =>
+              x.id === examId ? { ...x, studyMinutes: (x.studyMinutes ?? 0) + mins } : x
+            ),
+          }));
+        }}
+      />
 
       {/* Visual Finals Gap Timeline */}
       {upcoming.length > 1 && (
@@ -666,5 +682,104 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
         </form>
       </Modal>
     </StaggerPage>
+  );
+};
+
+const FocusTimerCard: React.FC<{
+  exams: ExamItem[];
+  isAr: boolean;
+  onLogMinutes: (examId: string, mins: number) => void;
+}> = ({ exams, isAr, onLogMinutes }) => {
+  const [selectedId, setSelectedId] = useState(exams[0]?.id ?? '');
+  const [presetMin, setPresetMin] = useState(25);
+  const [remainingSec, setRemainingSec] = useState(25 * 60);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => {
+    if (!selectedId && exams[0]?.id) setSelectedId(exams[0].id);
+  }, [exams, selectedId]);
+
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev <= 1) {
+          setRunning(false);
+          if (selectedId) onLogMinutes(selectedId, presetMin);
+          return presetMin * 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, [running, presetMin, selectedId, onLogMinutes]);
+
+  if (exams.length === 0) return null;
+
+  const mins = String(Math.floor(remainingSec / 60)).padStart(2, '0');
+  const secs = String(remainingSec % 60).padStart(2, '0');
+  const elapsedMin = Math.floor((presetMin * 60 - remainingSec) / 60);
+
+  return (
+    <StaggerCard className="glass-card p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div
+          className="px-3.5 py-2 rounded-xl tabular text-2xl font-bold tracking-tight"
+          style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+        >
+          {mins}:{secs}
+        </div>
+        <div className="space-y-1">
+          <div className="text-xs font-semibold">
+            {isAr ? 'مؤقت المذاكرة المركّزة' : 'Study focus timer'}
+          </div>
+          <select
+            className="glass-input px-2.5 py-1 text-xs"
+            value={selectedId}
+            onChange={(e) => setSelectedId(e.target.value)}
+            aria-label="Select exam for focus timer"
+          >
+            {exams.map((ex) => (
+              <option key={ex.id} value={ex.id}>{ex.title}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {[15, 25, 50].map((m) => (
+          <button
+            key={m}
+            onClick={() => { setRunning(false); setPresetMin(m); setRemainingSec(m * 60); }}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition ${
+              presetMin === m
+                ? 'border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]'
+                : 'border-[var(--glass-border)] bg-[var(--surface-subtle)]'
+            }`}
+          >
+            {m}m
+          </button>
+        ))}
+        <button
+          onClick={() => setRunning((r) => !r)}
+          className="px-4 py-1.5 rounded-xl text-xs font-semibold text-white transition active:scale-95"
+          style={{ background: 'var(--accent)' }}
+        >
+          {running ? (isAr ? 'إيقاف مؤقت' : 'Pause') : (isAr ? 'ابدأ' : 'Start')}
+        </button>
+        <button
+          onClick={() => {
+            if (elapsedMin >= 1 && selectedId) {
+              onLogMinutes(selectedId, elapsedMin);
+            }
+            setRunning(false);
+            setRemainingSec(presetMin * 60);
+          }}
+          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)]"
+        >
+          {isAr ? `حفظ (${elapsedMin}د)` : `Reset / log ${elapsedMin}m`}
+        </button>
+      </div>
+    </StaggerCard>
   );
 };

@@ -39,6 +39,7 @@ const PRESETS: { id: string; labelEn: string; labelAr: string; modules: EnabledM
       quran: false,
       football: true,
       notes: true,
+      analytics: true,
     },
   },
   {
@@ -56,6 +57,7 @@ const PRESETS: { id: string; labelEn: string; labelAr: string; modules: EnabledM
       quran: false,
       football: true,
       notes: true,
+      analytics: true,
     },
   },
   {
@@ -73,6 +75,7 @@ const PRESETS: { id: string; labelEn: string; labelAr: string; modules: EnabledM
       quran: false,
       football: false,
       notes: true,
+      analytics: true,
     },
   },
 ];

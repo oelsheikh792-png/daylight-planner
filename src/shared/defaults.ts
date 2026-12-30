@@ -41,16 +41,17 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
       weekStartsOn: 6,
     },
     settings: {
-      themeMode: 'light',
+      themeMode: 'dark',
       wallpaperPreset: 'auto',
       language: 'en',
-      animationLevel: 'full',
+      animationLevel: 'subtle',
       showHijriDate: true,
       keepRunningInTray: true,
       launchAtStartup: false,
       autoLockMinutes: 30,
-      accentColor: 'wine',
+      accentColor: 'emerald',
       modules: {
+        analytics: true,
         week: true,
         exams: true,
         courses: true,
@@ -62,6 +63,7 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
         football: true,
         notes: true,
       },
+      customOccasions: [],
       notifications: {
         prayers: true,
         supplements: true,
@@ -129,12 +131,8 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
       { id: uid('hab'), title: 'Study focused block', titleAr: 'جلسة مذاكرة بتركيز', color: 'amber', targetDaysPerWeek: 6, history: {} },
       { id: uid('hab'), title: 'Quran reading & review', titleAr: 'ورد ومراجعة القرآن', color: 'mint', targetDaysPerWeek: 7, history: {} },
     ],
-    waterLogs: { [today]: 500 },
-    sleepLogs: {
-      [offsetDateKey(-3)]: { hours: 7, quality: 3 },
-      [offsetDateKey(-2)]: { hours: 6.5, quality: 3 },
-      [offsetDateKey(-1)]: { hours: 7.5, quality: 4 },
-    },
+    waterLogs: {},
+    sleepLogs: {},
     prayerLogs: {},
     supplements: [
       {

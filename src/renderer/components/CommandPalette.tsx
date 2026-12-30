@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search,
   Home,
+  BarChart3,
   CalendarDays,
   FileCheck2,
   GraduationCap,
@@ -64,6 +65,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const actions = useMemo(
     () => [
       { id: 'go-today', label: t.nav.today, hint: 'Page', icon: Home, run: () => onNavigate('today') },
+      { id: 'go-analytics', label: t.nav.analytics, hint: 'Page', icon: BarChart3, run: () => onNavigate('analytics') },
       { id: 'go-week', label: t.nav.week, hint: 'Page', icon: CalendarDays, run: () => onNavigate('week') },
       { id: 'go-exams', label: t.nav.exams, hint: 'Page', icon: FileCheck2, run: () => onNavigate('exams') },
       { id: 'go-courses', label: t.nav.courses, hint: 'Page', icon: GraduationCap, run: () => onNavigate('courses') },

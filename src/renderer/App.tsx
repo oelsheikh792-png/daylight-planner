@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, MotionConfig } from 'framer-motion';
 import type {
   AuthStatus,
   FootballResponse,
@@ -23,6 +23,7 @@ import { CustomizeModal } from './components/CustomizeModal';
 import { MobileBottomBar } from './components/MobileBottomBar';
 import { MobileQRModal } from './components/MobileQRModal';
 import { TodayView } from './views/TodayView';
+import { AnalyticsView } from './views/AnalyticsView';
 import { WeekCalendarView } from './views/WeekCalendarView';
 import { ExamsView } from './views/ExamsView';
 import { HealthView } from './views/HealthView';
@@ -38,7 +39,7 @@ export const App: React.FC = () => {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [vault, setVault] = useState<VaultData | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('today');
-  const [preAuthTheme, setPreAuthTheme] = useState<ThemeMode>('light');
+  const [preAuthTheme, setPreAuthTheme] = useState<ThemeMode>('dark');
   const [preAuthLang, setPreAuthLang] = useState<Language>('en');
   const [cmdOpen, setCmdOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
@@ -61,8 +62,8 @@ export const App: React.FC = () => {
     root.classList.toggle('dark', isDark);
     root.dir = language === 'ar' ? 'rtl' : 'ltr';
     root.lang = language;
-    const accentKey = vault?.settings.accentColor ?? 'wine';
-    const pal = ACCENT_PALETTES[accentKey] ?? ACCENT_PALETTES.wine;
+    const accentKey = vault?.settings.accentColor ?? 'emerald';
+    const pal = ACCENT_PALETTES[accentKey] ?? ACCENT_PALETTES.emerald;
     root.style.setProperty('--accent', isDark ? pal.dark : pal.light);
     root.style.setProperty('--accent-soft', pal.soft);
     root.style.setProperty('--sidebar-tint', pal.sidebarTint);
@@ -164,16 +165,22 @@ export const App: React.FC = () => {
     vault?.profile.prayerMethod,
   ]);
 
-  const season = useMemo(
+  const resolvedSeasonInfo = useMemo(
     () =>
       resolveSeason(
         vault?.settings.wallpaperPreset ?? 'auto',
         new Date(),
-        prayers?.hijri
+        prayers?.hijri,
+        vault?.settings.customOccasions
       ),
-    [vault?.settings.wallpaperPreset, prayers?.hijri]
+    [vault?.settings.wallpaperPreset, prayers?.hijri, vault?.settings.customOccasions]
   );
+  const season = resolvedSeasonInfo.season;
   const seasonMeta = SEASON_THEMES[season];
+  const seasonBadge =
+    language === 'ar'
+      ? resolvedSeasonInfo.customGreetingAr ?? seasonMeta.badgeAr
+      : resolvedSeasonInfo.customGreetingEn ?? seasonMeta.badgeEn;
   const wallpaperUrl = getWallpaperUrl(season, isDark);
 
   const toggleTheme = () => {
@@ -205,6 +212,7 @@ export const App: React.FC = () => {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="relative h-screen w-screen overflow-hidden flex flex-col">
       {/* Dynamic Seasonal / Occasion / Day-Night Wallpaper */}
       <div
@@ -288,7 +296,7 @@ export const App: React.FC = () => {
             onToggleTheme={toggleTheme}
             language={language}
             onToggleLanguage={toggleLanguage}
-            seasonBadge={language === 'ar' ? seasonMeta.badgeAr : seasonMeta.badgeEn}
+            seasonBadge={seasonBadge}
             upcomingExamsCount={vault.exams.filter((e) => !e.completed && e.date >= todayKey()).length}
             hifzDueCount={vault.quran.hifzItems.filter((h) => h.dueDate <= todayKey()).length}
             onOpenQuickNote={() => window.daylight.app.openQuickNote()}
@@ -312,6 +320,14 @@ export const App: React.FC = () => {
                   onNavigate={setActiveTab}
                   onOpenQuickNote={() => window.daylight.app.openQuickNote()}
                   onOpenCustomize={() => setCustomOpen(true)}
+                />
+              )}
+              {activeTab === 'analytics' && (
+                <AnalyticsView
+                  key="analytics"
+                  vault={vault}
+                  prayers={prayers}
+                  onNavigate={setActiveTab}
                 />
               )}
               {activeTab === 'week' && (
@@ -456,5 +472,6 @@ export const App: React.FC = () => {
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 };

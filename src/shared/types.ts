@@ -21,6 +21,7 @@ export type AnimationLevel = 'full' | 'subtle' | 'off';
 
 export type NavTab =
   | 'today'
+  | 'analytics'
   | 'week'
   | 'exams'
   | 'courses'
@@ -331,7 +332,17 @@ export interface FootballPrefs {
   bigMatchesOnlyOnHome: boolean;
 }
 
+export interface CustomOccasion {
+  id: string;
+  name: string;
+  greetingEn: string;
+  greetingAr: string;
+  dateMMDD: string; // MM-DD (e.g. "07-14")
+  theme: ResolvedSeason;
+}
+
 export interface EnabledModules {
+  analytics?: boolean;
   week: boolean;
   exams: boolean;
   courses: boolean;
@@ -353,8 +364,9 @@ export interface AppSettings {
   keepRunningInTray: boolean;
   launchAtStartup: boolean;
   autoLockMinutes: number; // 0 = never
-  accentColor: 'wine' | 'ocean' | 'ember' | 'sage' | 'amber' | 'iris';
+  accentColor: 'emerald' | 'wine' | 'ocean' | 'ember' | 'sage' | 'amber' | 'iris';
   modules?: EnabledModules;
+  customOccasions?: CustomOccasion[];
   notifications: NotificationPrefs;
   football: FootballPrefs;
   waterGoalMl: number;

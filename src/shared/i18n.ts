@@ -2,22 +2,23 @@ import type { Language } from './types';
 
 export const TRANSLATIONS = {
   en: {
-    appName: 'Personal Planner',
+    appName: 'MY LIFE OS',
     navGroups: {
-      daily: 'Daily',
+      daily: 'Overview',
       study: 'Study',
-      wellness: 'Life & Wellness',
+      wellness: 'Health & Life',
       workspace: 'Workspace',
     },
     nav: {
-      today: 'Today',
-      week: 'Week & Cal',
+      today: 'Dashboard',
+      analytics: 'Analytics',
+      week: 'Calendar',
       exams: 'Finals & Exams',
       courses: 'Courses',
       health: 'Health & Gym',
       quran: 'Quran & Hifz',
       football: 'Football',
-      notes: 'Notes & Pop-ups',
+      notes: 'Notes',
       settings: 'Settings',
     },
     greeting: {
@@ -252,22 +253,23 @@ export const TRANSLATIONS = {
     },
   },
   ar: {
-    appName: 'المخطط الشخصي',
+    appName: 'MY LIFE OS',
     navGroups: {
-      daily: 'يومي',
+      daily: 'نظرة عامة',
       study: 'الدراسة',
       wellness: 'الصحة والحياة',
       workspace: 'مساحة العمل',
     },
     nav: {
-      today: 'اليوم',
-      week: 'الأسبوع والتقويم',
+      today: 'لوحة اليوم',
+      analytics: 'التحليلات',
+      week: 'التقويم',
       exams: 'الفاينال والامتحانات',
       courses: 'المواد الدراسية',
       health: 'الصحة والجيم',
       quran: 'القرآن والحفظ',
       football: 'كرة القدم',
-      notes: 'الملاحظات والبوب أب',
+      notes: 'الملاحظات',
       settings: 'الإعدادات',
     },
     greeting: {

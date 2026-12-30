@@ -21,6 +21,18 @@ export default defineConfig({
         main: path.resolve(__dirname, 'src/renderer/index.html'),
         quickNote: path.resolve(__dirname, 'src/renderer/quick-note.html'),
       },
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+            if (id.includes('framer-motion') || id.includes('motion-')) return 'vendor-motion';
+            if (id.includes('@supabase')) return 'vendor-supabase';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
     },
   },
   server: {

@@ -295,49 +295,57 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
   return (
     <StaggerPage className="max-w-[1440px] mx-auto px-4 pb-8 pt-3 space-y-4">
-      {/* V63-Inspired Hero Row: Rich Accent Focus Card + Crisp Weather Card */}
+      {/* Refined Studio Hero Row: Layered Midnight-Emerald Surface + Weather */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <StaggerCard className="lg:col-span-8 rounded-[26px] p-5 sm:p-6 text-white relative overflow-hidden shadow-xl flex flex-wrap items-center justify-between gap-4">
+        <StaggerCard className="lg:col-span-8 glass-card p-5 sm:p-6 relative overflow-hidden flex flex-wrap items-center justify-between gap-5">
           <div
-            className="absolute inset-0 z-0"
+            className="pointer-events-none absolute inset-0 opacity-90"
             style={{
-              background: 'linear-gradient(135deg, var(--sidebar-tint) 0%, var(--accent) 100%)',
+              background:
+                vault.settings.themeMode === 'dark'
+                  ? 'radial-gradient(circle at 85% 20%, rgba(16,185,129,0.14), transparent 55%), linear-gradient(180deg, rgba(16,24,22,0.92), rgba(11,16,15,0.96))'
+                  : 'radial-gradient(circle at 85% 20%, rgba(16,185,129,0.10), transparent 55%), linear-gradient(180deg, rgba(255,255,255,0.95), rgba(242,248,245,0.96))',
             }}
           />
-          <div className="pointer-events-none absolute -top-20 -end-16 w-64 h-64 rounded-full bg-white/15 blur-3xl" />
 
           <div className="relative z-10 space-y-2.5 max-w-xl">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-white/85">
-              <span className="px-2.5 py-0.5 rounded-full bg-white/16 backdrop-blur-sm tabular">
-                {dayName}, {monthName} {now.getDate()}, {now.getFullYear()}
-              </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+              <span className="tabular">{dayName}, {monthName} {now.getDate()}, {now.getFullYear()}</span>
               {vault.settings.showHijriDate && prayers?.hijri && (
-                <span className="px-2.5 py-0.5 rounded-full bg-white/16 backdrop-blur-sm">
-                  {isAr ? prayers.hijri.formattedAr : prayers.hijri.formattedEn}
-                </span>
+                <>
+                  <span className="opacity-40">/</span>
+                  <span>{isAr ? prayers.hijri.formattedAr : prayers.hijri.formattedEn}</span>
+                </>
               )}
             </div>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight leading-tight text-white">
-              {greetWord},{' '}
-              <span className="font-display italic font-normal">{vault.profile.name}</span>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight" style={{ color: 'var(--ink-primary)' }}>
+              {greetWord}, {vault.profile.name}
             </h1>
-            <p className="text-xs sm:text-sm text-white/80">
+            <p className="text-sm max-w-md leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
               {isAr
-                ? 'يوم منظم وهادي — كل خطواتك المهمة ومواعيدك في مكان واحد.'
-                : 'A calm, focused day ahead — everything you care about, tailored to you.'}
+                ? 'يوم منظم ومركز — كل أهدافك ودراستك وصحتك في مكان واحد.'
+                : 'Your daily command view for focus, classes, training, and recovery.'}
             </p>
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1.5">
               <button
                 onClick={onOpenCustomize}
-                className="px-3.5 py-1.5 rounded-full bg-white text-slate-900 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm hover:scale-[1.03] active:scale-95 transition"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 transition active:scale-95"
+                style={{ background: 'var(--accent)' }}
               >
                 <SlidersHorizontal className="w-3.5 h-3.5" />
-                {isAr ? 'خصّص لوحتك' : 'Customize'}
+                {isAr ? 'تخصيص الأقسام' : 'Customize modules'}
+              </button>
+              <button
+                onClick={() => onNavigate('analytics')}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)] inline-flex items-center gap-1.5 transition"
+              >
+                <span>{isAr ? 'التحليلات' : 'Analytics'}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
               {modules.notes && (
                 <button
                   onClick={onOpenQuickNote}
-                  className="px-3.5 py-1.5 rounded-full bg-white/18 hover:bg-white/26 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)] inline-flex items-center gap-1.5 transition"
                 >
                   <StickyNote className="w-3.5 h-3.5" />
                   {t.common.quickNote}
@@ -345,22 +353,24 @@ export const TodayView: React.FC<TodayViewProps> = ({
               )}
               <button
                 onClick={onRefreshLive}
-                className="px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/22 text-white/90 text-xs font-medium inline-flex items-center gap-1 transition"
+                className="px-3 py-2 rounded-xl text-xs font-medium hover:bg-[var(--surface-subtle)] inline-flex items-center gap-1 transition"
+                style={{ color: 'var(--ink-muted)' }}
+                aria-label="Refresh live weather, prayers, and matches"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 {vault.profile.city}
               </button>
             </div>
           </div>
 
-          <div className="relative z-10 flex items-center justify-center rounded-full bg-white/10 p-2 backdrop-blur-sm border border-white/20">
+          <div className="relative z-10 flex items-center justify-center rounded-2xl bg-[var(--surface-subtle)] p-3 border border-[var(--glass-border)]">
             <ProgressRing
               percent={dailyScore}
               size={104}
-              strokeWidth={9}
-              color="#ffffff"
-              trackColor="rgba(255,255,255,0.22)"
-              textColor="#ffffff"
+              strokeWidth={8}
+              color="var(--accent)"
+              trackColor="var(--ring-track)"
+              textColor="var(--ink-primary)"
               label={t.today.dailyScore}
             />
           </div>
@@ -437,13 +447,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
         {modules.exams && (
           <button
             onClick={() => onNavigate('exams')}
-            className="rounded-[22px] p-4 text-start text-white shadow-lg transition hover:-translate-y-0.5"
-            style={{ background: 'linear-gradient(135deg, var(--accent), var(--sidebar-tint))' }}
+            className="glass-card p-4 text-start transition hover:-translate-y-0.5"
+            style={{ borderColor: 'var(--accent-violet-soft)', background: 'var(--accent-violet-soft)' }}
           >
-            <div className="text-[11px] font-semibold text-white/75">
-              {isAr ? 'أقرب امتحان' : 'Next Final'}
+            <div className="text-[11px] font-semibold" style={{ color: 'var(--accent-violet)' }}>
+              {isAr ? 'أقرب امتحان' : 'Next final'}
             </div>
-            <div className="text-2xl font-bold mt-1">
+            <div className="text-2xl font-bold mt-1" style={{ color: 'var(--ink-primary)' }}>
               {daysToNextExam !== null ? (
                 <AnimatedNumber value={daysToNextExam} suffix={` ${t.common.days}`} />
               ) : (
@@ -455,9 +465,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
         <StaggerCard className="glass-card p-4">
           <div className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-            {isAr ? 'أطول سلسلة' : 'Best Streak'}
+            {isAr ? 'أطول سلسلة' : 'Best streak'}
           </div>
-          <div className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
+          <div className="text-2xl font-bold mt-1" style={{ color: 'var(--accent-lime)' }}>
             <AnimatedNumber value={maxStreak} suffix="d" />
           </div>
         </StaggerCard>

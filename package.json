@@ -16,6 +16,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.main.json --noEmit"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.1",
+    "@fontsource/plus-jakarta-sans": "^6.0.1",
     "@supabase/supabase-js": "^2.121.0",
     "framer-motion": "^12.4.0",
     "lucide-react": "^0.475.0",

@@ -21,46 +21,46 @@ export const SEASON_THEMES: Record<ResolvedSeason, SeasonThemeMeta> = {
     badgeEn: 'Spring Bloom',
     badgeAr: 'أجواء الربيع',
     particles: 'petals',
-    tintLight: 'rgba(255, 245, 247, 0.30)',
-    tintDark: 'rgba(18, 22, 34, 0.56)',
-    accentHex: '#e06b8b',
-    accentSoft: 'rgba(224, 107, 139, 0.16)',
+    tintLight: 'rgba(244, 249, 246, 0.72)',
+    tintDark: 'rgba(9, 14, 13, 0.84)',
+    accentHex: '#34d399',
+    accentSoft: 'rgba(52, 211, 153, 0.14)',
   },
   summer: {
     id: 'summer',
     labelEn: 'Summer',
     labelAr: 'الصيف',
-    badgeEn: 'Summer Breeze',
-    badgeAr: 'نسيم الصيف',
+    badgeEn: 'Summer Horizon',
+    badgeAr: 'أجواء الصيف',
     particles: 'motes',
-    tintLight: 'rgba(240, 250, 252, 0.25)',
-    tintDark: 'rgba(10, 25, 38, 0.58)',
-    accentHex: '#0ea5b7',
-    accentSoft: 'rgba(14, 165, 183, 0.16)',
+    tintLight: 'rgba(242, 248, 250, 0.70)',
+    tintDark: 'rgba(8, 13, 18, 0.84)',
+    accentHex: '#2dd4bf',
+    accentSoft: 'rgba(45, 212, 191, 0.14)',
   },
   autumn: {
     id: 'autumn',
     labelEn: 'Autumn',
     labelAr: 'الخريف',
-    badgeEn: 'Autumn Gold',
-    badgeAr: 'دفء الخريف',
+    badgeEn: 'Autumn Dusk',
+    badgeAr: 'أجواء الخريف',
     particles: 'leaves',
-    tintLight: 'rgba(255, 248, 238, 0.28)',
-    tintDark: 'rgba(28, 20, 16, 0.58)',
-    accentHex: '#d97706',
-    accentSoft: 'rgba(217, 119, 6, 0.16)',
+    tintLight: 'rgba(248, 244, 238, 0.72)',
+    tintDark: 'rgba(15, 12, 10, 0.86)',
+    accentHex: '#f59e0b',
+    accentSoft: 'rgba(245, 158, 11, 0.14)',
   },
   winter: {
     id: 'winter',
     labelEn: 'Winter',
     labelAr: 'الشتاء',
-    badgeEn: 'Winter Mist',
+    badgeEn: 'Winter Quiet',
     badgeAr: 'سكون الشتاء',
     particles: 'snow',
-    tintLight: 'rgba(240, 246, 255, 0.28)',
-    tintDark: 'rgba(11, 18, 36, 0.45)',
-    accentHex: '#4f7bd9',
-    accentSoft: 'rgba(79, 123, 217, 0.16)',
+    tintLight: 'rgba(242, 245, 249, 0.72)',
+    tintDark: 'rgba(9, 12, 15, 0.86)',
+    accentHex: '#10b981',
+    accentSoft: 'rgba(16, 185, 129, 0.14)',
   },
   ramadan: {
     id: 'ramadan',
@@ -69,10 +69,10 @@ export const SEASON_THEMES: Record<ResolvedSeason, SeasonThemeMeta> = {
     badgeEn: 'Ramadan Kareem',
     badgeAr: 'رمضان كريم',
     particles: 'stars',
-    tintLight: 'rgba(235, 238, 255, 0.22)',
-    tintDark: 'rgba(12, 16, 36, 0.42)',
+    tintLight: 'rgba(238, 242, 248, 0.72)',
+    tintDark: 'rgba(8, 12, 22, 0.82)',
     accentHex: '#d4a13c',
-    accentSoft: 'rgba(212, 161, 60, 0.18)',
+    accentSoft: 'rgba(212, 161, 60, 0.16)',
   },
   eid: {
     id: 'eid',
@@ -81,35 +81,37 @@ export const SEASON_THEMES: Record<ResolvedSeason, SeasonThemeMeta> = {
     badgeEn: 'Eid Mubarak',
     badgeAr: 'عيد مبارك',
     particles: 'sparkles',
-    tintLight: 'rgba(255, 246, 234, 0.26)',
-    tintDark: 'rgba(30, 20, 28, 0.54)',
-    accentHex: '#c98a2e',
-    accentSoft: 'rgba(201, 138, 46, 0.18)',
+    tintLight: 'rgba(250, 245, 236, 0.70)',
+    tintDark: 'rgba(14, 12, 14, 0.82)',
+    accentHex: '#a3e635',
+    accentSoft: 'rgba(163, 230, 53, 0.16)',
   },
   christmas: {
     id: 'christmas',
-    labelEn: 'Christmas & New Year',
-    labelAr: 'الكريسماس ورأس السنة',
+    labelEn: 'Winter Holidays',
+    labelAr: 'موسم الأعياد',
     badgeEn: 'Season’s Greetings',
     badgeAr: 'موسم الأعياد',
     particles: 'fairy-snow',
-    tintLight: 'rgba(236, 242, 255, 0.24)',
-    tintDark: 'rgba(14, 22, 38, 0.46)',
-    accentHex: '#c84b4b',
-    accentSoft: 'rgba(200, 75, 75, 0.15)',
+    tintLight: 'rgba(242, 245, 249, 0.70)',
+    tintDark: 'rgba(9, 13, 18, 0.84)',
+    accentHex: '#10b981',
+    accentSoft: 'rgba(16, 185, 129, 0.14)',
   },
 };
 
 export const ACCENT_PALETTES = {
-  wine: { light: '#7b1e3a', dark: '#d96b88', soft: 'rgba(123, 30, 58, 0.14)', sidebarTint: 'rgba(92, 22, 44, 0.84)', labelEn: 'Burgundy Wine', labelAr: 'عنابي فاخر' },
-  ocean: { light: '#2563eb', dark: '#60a5fa', soft: 'rgba(37, 99, 235, 0.14)', sidebarTint: 'rgba(24, 58, 122, 0.80)', labelEn: 'Ocean Blue', labelAr: 'أزرق محيطي' },
-  ember: { light: '#c2410c', dark: '#fb923c', soft: 'rgba(194, 65, 12, 0.14)', sidebarTint: 'rgba(120, 40, 14, 0.80)', labelEn: 'Warm Ember', labelAr: 'جمر دافئ' },
-  sage: { light: '#047857', dark: '#34d399', soft: 'rgba(4, 120, 87, 0.14)', sidebarTint: 'rgba(8, 76, 58, 0.82)', labelEn: 'Fresh Sage', labelAr: 'أخضر هادئ' },
-  amber: { light: '#b45309', dark: '#fbbf24', soft: 'rgba(180, 83, 9, 0.14)', sidebarTint: 'rgba(112, 56, 12, 0.82)', labelEn: 'Golden Amber', labelAr: 'عنبر ذهبي' },
-  iris: { light: '#4f46e5', dark: '#a5b4fc', soft: 'rgba(79, 70, 229, 0.14)', sidebarTint: 'rgba(49, 44, 128, 0.82)', labelEn: 'Soft Iris', labelAr: 'بنفسجي ناعم' },
+  emerald: { light: '#047857', dark: '#10b981', soft: 'rgba(16, 185, 129, 0.14)', sidebarTint: '#0e1413', labelEn: 'Deep Emerald', labelAr: 'زمردي داكن' },
+  wine: { light: '#7b1e3a', dark: '#d96b88', soft: 'rgba(123, 30, 58, 0.15)', sidebarTint: '#1f1016', labelEn: 'Burgundy Wine', labelAr: 'عنابي فاخر' },
+  ocean: { light: '#0369a1', dark: '#38bdf8', soft: 'rgba(56, 189, 248, 0.14)', sidebarTint: '#0d151d', labelEn: 'Deep Ocean', labelAr: 'أزرق محيطي' },
+  ember: { light: '#c2410c', dark: '#fb923c', soft: 'rgba(251, 146, 60, 0.14)', sidebarTint: '#1a120d', labelEn: 'Warm Ember', labelAr: 'جمر دافئ' },
+  sage: { light: '#047857', dark: '#34d399', soft: 'rgba(52, 211, 153, 0.14)', sidebarTint: '#0f1614', labelEn: 'Forest Sage', labelAr: 'أخضر غابات' },
+  amber: { light: '#b45309', dark: '#fbbf24', soft: 'rgba(251, 191, 36, 0.14)', sidebarTint: '#17140d', labelEn: 'Warm Amber', labelAr: 'عنبر ذهبي' },
+  iris: { light: '#5b21b6', dark: '#a78bfa', soft: 'rgba(167, 139, 250, 0.14)', sidebarTint: '#13101d', labelEn: 'Studio Violet', labelAr: 'بنفسجي هادئ' },
 } as const;
 
 export const DEFAULT_MODULES = {
+  analytics: true,
   week: true,
   exams: true,
   courses: true,
@@ -123,8 +125,9 @@ export const DEFAULT_MODULES = {
 };
 
 export const MODULE_CATALOG = [
+  { key: 'analytics', labelEn: 'Analytics & Insights', labelAr: 'التحليلات والإحصاءات', descEn: 'Real charts, heatmaps & trends', descAr: 'رسوم بيانية حقيقية واتجاهات' },
   { key: 'week', labelEn: 'Week & Calendar', labelAr: 'الأسبوع والتقويم', descEn: 'Time-blocking grid & monthly calendar', descAr: 'جدول زمني وتقويم شهري' },
-  { key: 'exams', labelEn: 'Finals & Exams', labelAr: 'الفاينال والامتحانات', descEn: 'Countdowns, study gaps, topics & hours', descAr: 'عدادات وموضوعات مراجعة وساعات' },
+  { key: 'exams', labelEn: 'Finals & Exams', labelAr: 'الفاينال والامتحانات', descEn: 'Countdowns, focus timer & topics', descAr: 'عدادات ومؤقت تركيز وموضوعات' },
   { key: 'courses', labelEn: 'University Courses', labelAr: 'المواد الدراسية', descEn: 'Weekly classes, rooms & attendance', descAr: 'محاضرات وحضور المواد' },
   { key: 'gym', labelEn: 'Gym & Workouts', labelAr: 'الجيم والتمرين', descEn: 'Weekly split, sets/reps & rest timer', descAr: 'جدول تمرين ومؤقت راحة' },
   { key: 'hydrationSleep', labelEn: 'Water & Sleep', labelAr: 'الماء والنوم', descEn: 'Liquid-fill water glass & sleep chart', descAr: 'متابعة الماء وساعات النوم' },
@@ -138,32 +141,41 @@ export const MODULE_CATALOG = [
 export function resolveSeason(
   preset: WallpaperPreset,
   date: Date,
-  hijri?: { monthNumber: number; day: number }
-): ResolvedSeason {
-  if (preset !== 'auto') return preset;
+  hijri?: { monthNumber: number; day: number },
+  customOccasions?: { id: string; name: string; greetingEn: string; greetingAr: string; dateMMDD: string; theme: ResolvedSeason }[]
+): { season: ResolvedSeason; customGreetingEn?: string; customGreetingAr?: string } {
+  const mmdd = `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  if (preset !== 'auto') return { season: preset };
 
-  // Special occasions take priority when auto-detecting:
+  // User-configured special occasions
+  const matched = customOccasions?.find((c) => c.dateMMDD === mmdd);
+  if (matched) {
+    return {
+      season: matched.theme,
+      customGreetingEn: matched.greetingEn || matched.name,
+      customGreetingAr: matched.greetingAr || matched.name,
+    };
+  }
+
+  // Verified Hijri occasions take priority when auto-detecting:
   if (hijri) {
-    // Ramadan (month 9)
-    if (hijri.monthNumber === 9) return 'ramadan';
-    // Eid al-Fitr (1-4 Shawwal)
-    if (hijri.monthNumber === 10 && hijri.day >= 1 && hijri.day <= 4) return 'eid';
-    // Eid al-Adha (9-13 Dhu al-Hijjah)
-    if (hijri.monthNumber === 12 && hijri.day >= 9 && hijri.day <= 13) return 'eid';
+    if (hijri.monthNumber === 9) return { season: 'ramadan' };
+    if (hijri.monthNumber === 10 && hijri.day >= 1 && hijri.day <= 4) return { season: 'eid' };
+    if (hijri.monthNumber === 12 && hijri.day >= 9 && hijri.day <= 13) return { season: 'eid' };
   }
 
   const m = date.getMonth() + 1;
   const d = date.getDate();
 
-  // Christmas / New Year window: Dec 18 – Jan 3
+  // Winter holiday window: Dec 18 – Jan 3
   if ((m === 12 && d >= 18) || (m === 1 && d <= 3)) {
-    return 'christmas';
+    return { season: 'christmas' };
   }
 
-  if (m >= 3 && m <= 5) return 'spring';
-  if (m >= 6 && m <= 8) return 'summer';
-  if (m >= 9 && m <= 11) return 'autumn';
-  return 'winter';
+  if (m >= 3 && m <= 5) return { season: 'spring' };
+  if (m >= 6 && m <= 8) return { season: 'summer' };
+  if (m >= 9 && m <= 11) return { season: 'autumn' };
+  return { season: 'winter' };
 }
 
 export const LEAGUE_CATALOG = [

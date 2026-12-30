@@ -578,6 +578,119 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Custom Special Occasions Manager */}
+      <CustomOccasionsCard vault={vault} onUpdate={onUpdate} />
     </motion.div>
+  );
+};
+
+const CustomOccasionsCard: React.FC<{
+  vault: VaultData;
+  onUpdate: (updater: (prev: VaultData) => VaultData) => void;
+}> = ({ vault, onUpdate }) => {
+  const isAr = vault.settings.language === 'ar';
+  const [name, setName] = useState('');
+  const [dateMMDD, setDateMMDD] = useState('01-01');
+  const [theme, setTheme] = useState<'spring' | 'summer' | 'autumn' | 'winter' | 'ramadan' | 'eid' | 'christmas'>('spring');
+  const list = vault.settings.customOccasions ?? [];
+
+  const handleAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !/^\d{2}-\d{2}$/.test(dateMMDD)) return;
+    onUpdate((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        customOccasions: [
+          ...(prev.settings.customOccasions ?? []),
+          {
+            id: `occ_${Date.now()}`,
+            name: name.trim(),
+            greetingEn: name.trim(),
+            greetingAr: name.trim(),
+            dateMMDD,
+            theme,
+          },
+        ],
+      },
+    }));
+    setName('');
+  };
+
+  return (
+    <div className="glass-card p-5 space-y-3">
+      <div className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+        {isAr ? 'مناسبات خاصة مخصصة (تُفعّل تلقائياً في موعدها)' : 'Custom special occasions (auto-activate in Auto theme mode)'}
+      </div>
+      <form onSubmit={handleAdd} className="flex flex-wrap gap-2">
+        <input
+          type="text"
+          className="glass-input flex-1 min-w-[180px] px-3 py-2 text-xs"
+          placeholder={isAr ? 'اسم المناسبة (مثلاً: عيد ميلادي أو يوم التخرج)' : 'Occasion name (e.g. Graduation Day)'}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+        />
+        <input
+          type="text"
+          className="glass-input w-24 px-3 py-2 text-xs tabular"
+          placeholder="MM-DD"
+          value={dateMMDD}
+          onChange={(e) => setDateMMDD(e.target.value)}
+          pattern="\d{2}-\d{2}"
+          required
+        />
+        <select
+          className="glass-input px-3 py-2 text-xs"
+          value={theme}
+          onChange={(e) => setTheme(e.target.value as any)}
+        >
+          <option value="spring">Spring</option>
+          <option value="summer">Summer</option>
+          <option value="autumn">Autumn</option>
+          <option value="winter">Winter</option>
+          <option value="eid">Eid Glow</option>
+          <option value="ramadan">Twilight Stars</option>
+          <option value="christmas">Winter Lights</option>
+        </select>
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-xl text-xs font-semibold text-white"
+          style={{ background: 'var(--accent)' }}
+        >
+          {isAr ? 'إضافة' : 'Add'}
+        </button>
+      </form>
+      {list.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {list.map((o) => (
+            <span
+              key={o.id}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--glass-border)] text-xs"
+            >
+              <span className="tabular font-semibold" style={{ color: 'var(--accent)' }}>{o.dateMMDD}</span>
+              <span>{o.name}</span>
+              <span className="opacity-60">({o.theme})</span>
+              <button
+                onClick={() =>
+                  onUpdate((prev) => ({
+                    ...prev,
+                    settings: {
+                      ...prev.settings,
+                      customOccasions: (prev.settings.customOccasions ?? []).filter((x) => x.id !== o.id),
+                    },
+                  }))
+                }
+                className="hover:text-rose-400"
+                aria-label={`Remove ${o.name}`}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
   );
 };

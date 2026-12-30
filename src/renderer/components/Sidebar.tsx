@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Home,
+  BarChart3,
   CalendarDays,
   FileCheck2,
   GraduationCap,
@@ -89,6 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         groupKey: 'daily' as const,
         items: [
           { id: 'today' as NavTab, icon: Home },
+          ...(m.analytics !== false ? [{ id: 'analytics' as NavTab, icon: BarChart3 }] : []),
           ...(m.week ? [{ id: 'week' as NavTab, icon: CalendarDays }] : []),
         ],
       },
@@ -126,13 +128,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setMobileOpen(false);
   };
 
-  // Rich tinted frosted sidebar straight from Dashboard V63 (@code.xr)!
+  // Disciplined dark-first studio sidebar (deep charcoal/emerald tint + crisp active pill)
   const sidebarSurfaceStyle: React.CSSProperties = {
     background: 'var(--sidebar-tint)',
-    backdropFilter: 'blur(26px) saturate(150%)',
-    WebkitBackdropFilter: 'blur(26px) saturate(150%)',
-    border: '1px solid rgba(255, 255, 255, 0.16)',
-    boxShadow: '0 20px 48px rgba(15, 23, 42, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
+    backdropFilter: 'blur(20px) saturate(135%)',
+    WebkitBackdropFilter: 'blur(20px) saturate(135%)',
+    border: '1px solid rgba(255, 255, 255, 0.08)',
+    boxShadow: '0 18px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06)',
   };
 
   const sidebarContent = (isMobileDrawer = false) => {
@@ -144,9 +146,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className={`flex items-center ${slim ? 'justify-center' : 'justify-between'} gap-2`}>
             <div className={`flex items-center gap-2.5 min-w-0 ${slim ? 'justify-center' : ''}`}>
               <motion.div
-                whileHover={{ rotate: 8, scale: 1.08 }}
-                whileTap={{ scale: 0.92 }}
-                className="w-9 h-9 rounded-2xl flex items-center justify-center bg-white text-slate-900 font-bold text-sm shadow-md shrink-0 cursor-pointer"
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.94 }}
+                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0 cursor-pointer border border-emerald-400/30 text-emerald-300"
+                style={{ background: 'rgba(16, 185, 129, 0.14)' }}
                 onClick={() => handleNav('today')}
                 title={profileName}
               >
@@ -154,10 +157,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </motion.div>
               {!slim && (
                 <div className="min-w-0 leading-tight">
-                  <div className="text-sm font-bold truncate text-white">{profileName}</div>
-                  <div className="text-[10px] font-medium truncate mt-0.5 flex items-center gap-1 text-white/70">
-                    <Sparkles className="w-2.5 h-2.5 shrink-0 text-amber-300" />
-                    <span className="truncate">{seasonBadge} · {city}</span>
+                  <div className="text-[13px] font-bold truncate text-white tracking-tight">{t.appName}</div>
+                  <div className="text-[11px] font-medium truncate mt-0.5 flex items-center gap-1 text-white/65">
+                    <Sparkles className="w-2.5 h-2.5 shrink-0 text-emerald-400" />
+                    <span className="truncate">{profileName}</span>
                   </div>
                 </div>
               )}
@@ -225,16 +228,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     whileTap={{ scale: 0.96 }}
                     transition={{ type: 'spring', stiffness: 420, damping: 26 }}
                     title={slim ? t.nav[id] : undefined}
-                    className={`relative w-full flex items-center ${
-                      slim ? 'justify-center px-0 py-2.5' : 'justify-between px-3 py-2.5'
-                    } rounded-2xl text-[13px] font-semibold transition-colors ${
-                      active ? 'text-slate-900' : 'text-white/80 hover:bg-white/12 hover:text-white'
+                    className={`relative z-0 w-full flex items-center ${
+                      slim ? 'justify-center px-0 py-2.5' : 'justify-between px-3 py-2'
+                    } rounded-xl text-[13px] font-medium transition-colors ${
+                      active ? 'text-emerald-300 font-semibold' : 'text-white/72 hover:bg-white/8 hover:text-white'
                     }`}
                   >
                     {active && (
                       <motion.span
                         layoutId={isMobileDrawer ? 'sidebarMobileActive' : 'sidebarActivePill'}
-                        className="absolute inset-0 rounded-2xl bg-white shadow-lg"
+                        className="absolute inset-0 rounded-xl shadow-sm"
+                        style={{
+                          background: 'rgba(16, 185, 129, 0.16)',
+                          border: '1px solid rgba(16, 185, 129, 0.34)',
+                        }}
                         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                       />
                     )}
@@ -251,8 +258,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                     {!slim && badge !== undefined && (
                       <span
-                        className={`relative z-10 tabular text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                          active ? 'bg-slate-900 text-white' : 'bg-white/20 text-white'
+                        className={`relative z-10 tabular text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                          active ? 'bg-emerald-500/25 text-emerald-200' : 'bg-white/12 text-white/85'
                         }`}
                       >
                         {badge}
@@ -342,8 +349,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Desktop Tinted Frosted Sidebar (Dashboard V63 aesthetic) */}
       <aside
         style={sidebarSurfaceStyle}
-        className={`hidden md:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 rounded-3xl transition-[width] duration-300 ease-out ${
-          collapsed ? 'w-[74px]' : 'w-[252px]'
+        className={`hidden md:block relative z-20 h-[calc(100vh-24px)] my-3 ms-3 shrink-0 rounded-2xl transition-[width] duration-300 ease-out ${
+          collapsed ? 'w-[74px]' : 'w-[248px]'
         }`}
       >
         {sidebarContent(false)}

@@ -152,23 +152,22 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
         transition={{ type: 'spring', stiffness: 220, damping: 24 }}
         className="w-full max-w-lg glass-card-strong overflow-hidden shadow-2xl"
       >
-        {/* Top Burgundy V63 Header */}
+        {/* Top Dark-First Emerald Header */}
         <div
-          className="p-6 text-white text-center relative overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, var(--sidebar-tint) 0%, var(--accent) 100%)' }}
+          className="p-6 text-white text-center relative overflow-hidden border-b border-white/10"
+          style={{ background: 'linear-gradient(160deg, #0d1412 0%, #06281f 100%)' }}
         >
-          <div className="pointer-events-none absolute -top-12 -end-12 w-40 h-40 rounded-full bg-white/15 blur-2xl" />
-          <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm border border-white/25 flex items-center justify-center mx-auto mb-3">
-            <ShieldCheck className="w-6 h-6 text-white" />
+          <div className="pointer-events-none absolute -top-12 -end-12 w-40 h-40 rounded-full bg-emerald-500/20 blur-2xl" />
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center mx-auto mb-3">
+            <ShieldCheck className="w-6 h-6 text-emerald-400" />
           </div>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-            {isAr ? 'مرحباً بك في مخططك ' : 'Your personal '}
-            <span className="font-display italic font-normal">{isAr ? 'الخاص' : 'planner'}</span>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            {isAr ? 'MY LIFE OS' : 'MY LIFE OS'}
           </h1>
-          <p className="text-xs text-white/80 mt-1.5">
+          <p className="text-xs text-white/75 mt-1.5">
             {isAr
-              ? 'مزامنة فورية بين الموبايل واللابتوب · مساحة خاصة وآمنة لكل مستخدم'
-              : 'Synced live between your phone & laptop · Private workspace per account'}
+              ? 'نظام حياتك الشخصي · مزامنة فورية بين الموبايل واللابتوب'
+              : 'Private personal operating system · Live phone & laptop sync'}
           </p>
         </div>
 
