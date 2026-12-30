@@ -98,6 +98,7 @@ export interface TaskItem {
   completed: boolean;
   isTopThree: boolean;
   date: string; // YYYY-MM-DD or '' for inbox ("the list")
+  dueTime?: string; // Optional HH:MM (24h)
   category: 'general' | 'study' | 'gym' | 'health' | 'quran' | 'personal';
   priority: 'low' | 'medium' | 'high';
   createdAt: number;
@@ -355,12 +356,22 @@ export interface EnabledModules {
   notes: boolean;
 }
 
+export interface LocalProfileMeta {
+  id: string;
+  name: string;
+  avatarColor: string;
+  city: string;
+  createdAt: number;
+  lastActiveAt: number;
+}
+
 export interface AppSettings {
   themeMode: ThemeMode;
   wallpaperPreset: WallpaperPreset;
   language: Language;
   animationLevel: AnimationLevel;
   showHijriDate: boolean;
+  conflictReminders?: boolean;
   keepRunningInTray: boolean;
   launchAtStartup: boolean;
   autoLockMinutes: number; // 0 = never

@@ -11,6 +11,8 @@ const { VaultStore } = require('../dist-main/main/store.js');
 const { calculateOfflinePrayers } = require('../dist-main/main/prayerFallback.js');
 const { resolveSeason } = require('../dist-main/shared/themes.js');
 const { SURAHS, getJuzForPage } = require('../dist-main/shared/surahs.js');
+const { createDefaultVault } = require('../dist-main/shared/defaults.js');
+const { detectScheduleConflicts } = require('../dist-main/shared/conflicts.js');
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'daylight-test-'));
 
@@ -82,6 +84,23 @@ try {
   assert.equal(SURAHS.length, 114);
   assert.equal(getJuzForPage(1), 1);
   assert.equal(getJuzForPage(604), 30);
+
+  // 7. Neutral default vault (no hardcoded personal name) & schedule conflict detection
+  const neutralVault = createDefaultVault();
+  assert.equal(neutralVault.profile.name, '', 'Default vault must have an empty display name');
+  assert.equal(JSON.stringify(neutralVault).toLowerCase().includes('omar'), false, 'Default vault must not expose Omar');
+
+  const conflictSample = {
+    ...neutralVault,
+    timeBlocks: [
+      { id: 'b1', date: '2026-12-30', startHour: 14, durationHours: 1.5, title: 'Deep Study', kind: 'study', color: '#7c3aed' },
+      { id: 'b2', date: '2026-12-30', startHour: 15, durationHours: 1, title: 'Gym Session', kind: 'gym', color: '#e11d48' },
+      { id: 'b3', date: '2026-12-30', startHour: 17, durationHours: 1, title: 'Evening Walk', kind: 'health', color: '#059669' },
+    ],
+  };
+  const foundConflicts = detectScheduleConflicts(conflictSample, '2026-12-30');
+  assert.equal(foundConflicts.length, 1, 'Expected 1 overlap between 14:00-15:30 and 15:00-16:00');
+  assert.equal(foundConflicts[0].overlapMinutes, 30);
 
   console.log('ALL CORE VERIFICATION CHECKS PASSED:', {
     fajrSample: prayers.timings.Fajr,

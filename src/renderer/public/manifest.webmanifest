@@ -1,11 +1,11 @@
 {
-  "name": "MY LIFE OS",
-  "short_name": "Life OS",
-  "description": "Dark-first, bilingual (EN/AR) personal life operating system for daily focus, analytics, finals, gym, water, prayers, Quran/Hifz, football & notes.",
+  "name": "Daylight Planner",
+  "short_name": "Daylight",
+  "description": "Immersive dark-first personal planner with seasonal scenery, prayer times, courses, finals, habits, health, Quran/Hifz, football & notes.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#090c0b",
+  "background_color": "#0a0e14",
   "theme_color": "#10b981",
   "icons": [
     {

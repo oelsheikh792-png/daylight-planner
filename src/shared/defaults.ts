@@ -17,7 +17,7 @@ export function uid(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
+export function createDefaultVault(name = '', cityInfo?: {
   city: string;
   country: string;
   lat: number;
@@ -25,12 +25,12 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
   method: number;
 }): VaultData {
   const today = todayKey();
-  const city = cityInfo ?? { city: 'Zagazig', country: 'Sharqia, Egypt', lat: 30.5877, lon: 31.5020, method: 5 };
+  const city = cityInfo ?? { city: 'Cairo', country: 'Egypt', lat: 30.0444, lon: 31.2357, method: 5 };
 
   return {
     schemaVersion: 1,
     profile: {
-      name: name.trim() || 'Omar El Sheikh',
+      name: name.trim(),
       city: city.city,
       country: city.country,
       latitude: city.lat,
@@ -46,6 +46,7 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
       language: 'en',
       animationLevel: 'subtle',
       showHijriDate: true,
+      conflictReminders: true,
       keepRunningInTray: true,
       launchAtStartup: false,
       autoLockMinutes: 30,
@@ -297,8 +298,8 @@ export function createDefaultVault(name = 'Omar El Sheikh', cityInfo?: {
     notes: [
       {
         id: uid('note'),
-        title: 'Welcome to Daylight',
-        content: 'Press Ctrl+Alt+N anywhere on Windows to pop open a floating quick note. You can pin any note or switch between Light/Dark and English/Arabic from the top bar.',
+        title: 'Welcome to Daylight Planner',
+        content: 'Complete tasks on Today to illuminate your seasonal scene. Export a JSON backup anytime from your profile menu, or press Ctrl+Alt+N in the Windows app for an instant floating note.',
         color: 'butter',
         pinned: true,
         tags: ['tip'],

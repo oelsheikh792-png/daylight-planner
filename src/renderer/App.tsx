@@ -17,6 +17,8 @@ import { AmbientCanvas } from './components/AmbientCanvas';
 import { Sidebar } from './components/Sidebar';
 import { AuthScreen } from './components/AuthScreen';
 import { CloudAuthScreen } from './components/CloudAuthScreen';
+import { WelcomeOnboarding } from './components/WelcomeOnboarding';
+import { ProfileManagerModal } from './components/ProfileManagerModal';
 import { enterGuestMode, signInCloud, signUpCloud } from './webAdapter';
 import { CommandPalette } from './components/CommandPalette';
 import { CustomizeModal } from './components/CustomizeModal';
@@ -44,6 +46,8 @@ export const App: React.FC = () => {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [profilesOpen, setProfilesOpen] = useState(false);
+  const [showOptionalCloudAuth, setShowOptionalCloudAuth] = useState(false);
 
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [prayers, setPrayers] = useState<PrayerTimesData | null>(null);
@@ -236,40 +240,60 @@ export const App: React.FC = () => {
 
       {!authStatus ? (
         <div className="relative z-20 flex-1 flex items-center justify-center text-sm font-medium">
-          Loading Daylight...
+          Loading Daylight Planner...
         </div>
       ) : !authStatus.unlocked || !vault ? (
         isCloudMode ? (
-          <CloudAuthScreen
-            language={language}
-            themeMode={themeMode}
-            onToggleLanguage={toggleLanguage}
-            onToggleTheme={toggleTheme}
-            onSignIn={async (email, password) => {
-              const v = await signInCloud(email, password);
-              const status = await window.daylight.auth.status();
-              setAuthStatus(status);
-              setVault(v);
-              latestVaultRef.current = v;
-            }}
-            onSignUp={async (payload) => {
-              const res = await signUpCloud(payload);
-              if (!res.needsEmailConfirm && res.vault) {
+          showOptionalCloudAuth ? (
+            <CloudAuthScreen
+              language={language}
+              themeMode={themeMode}
+              onToggleLanguage={toggleLanguage}
+              onToggleTheme={toggleTheme}
+              onBackToLocal={() => setShowOptionalCloudAuth(false)}
+              onSignIn={async (email, password) => {
+                const v = await signInCloud(email, password);
                 const status = await window.daylight.auth.status();
                 setAuthStatus(status);
-                setVault(res.vault);
-                latestVaultRef.current = res.vault;
-              }
-              return { needsEmailConfirm: res.needsEmailConfirm };
-            }}
-            onContinueGuest={async () => {
-              const v = await enterGuestMode();
-              const status = await window.daylight.auth.status();
-              setAuthStatus(status);
-              setVault(v);
-              latestVaultRef.current = v;
-            }}
-          />
+                setVault(v);
+                latestVaultRef.current = v;
+                setShowOptionalCloudAuth(false);
+              }}
+              onSignUp={async (payload) => {
+                const res = await signUpCloud(payload);
+                if (!res.needsEmailConfirm && res.vault) {
+                  const status = await window.daylight.auth.status();
+                  setAuthStatus(status);
+                  setVault(res.vault);
+                  latestVaultRef.current = res.vault;
+                  setShowOptionalCloudAuth(false);
+                }
+                return { needsEmailConfirm: res.needsEmailConfirm };
+              }}
+              onContinueGuest={async () => {
+                const v = await enterGuestMode();
+                const status = await window.daylight.auth.status();
+                setAuthStatus(status);
+                setVault(v);
+                latestVaultRef.current = v;
+                setShowOptionalCloudAuth(false);
+              }}
+            />
+          ) : (
+            <WelcomeOnboarding
+              language={language}
+              themeMode={themeMode}
+              onToggleLanguage={toggleLanguage}
+              onToggleTheme={toggleTheme}
+              onStartVault={async (loadedVault) => {
+                const status = await window.daylight.auth.status();
+                setAuthStatus(status);
+                setVault(loadedVault);
+                latestVaultRef.current = loadedVault;
+              }}
+              onOpenCloudSync={() => setShowOptionalCloudAuth(true)}
+            />
+          )
         ) : (
           <AuthScreen
             status={authStatus}
@@ -303,6 +327,7 @@ export const App: React.FC = () => {
             onOpenCommand={() => setCmdOpen(true)}
             onOpenCustomize={() => setCustomOpen(true)}
             onOpenMobile={() => setMobileOpen(true)}
+            onOpenProfiles={() => setProfilesOpen(true)}
             onLock={() => window.daylight.auth.lock()}
           />
 
@@ -316,10 +341,12 @@ export const App: React.FC = () => {
                   weather={weather}
                   prayers={prayers}
                   football={football}
+                  season={season}
                   onRefreshLive={() => refreshLiveData(vault, true)}
                   onNavigate={setActiveTab}
                   onOpenQuickNote={() => window.daylight.app.openQuickNote()}
                   onOpenCustomize={() => setCustomOpen(true)}
+                  onOpenProfiles={() => setProfilesOpen(true)}
                 />
               )}
               {activeTab === 'analytics' && (
@@ -367,6 +394,7 @@ export const App: React.FC = () => {
                     latestVaultRef.current = next;
                   }}
                   onAuthStatusChange={setAuthStatus}
+                  onOpenProfiles={() => setProfilesOpen(true)}
                 />
               )}
             </AnimatePresence>
@@ -444,6 +472,25 @@ export const App: React.FC = () => {
             onClose={() => setCustomOpen(false)}
             vault={vault}
             onUpdate={updateVault}
+          />
+
+          <ProfileManagerModal
+            open={profilesOpen}
+            onClose={() => setProfilesOpen(false)}
+            vault={vault}
+            onReplaceVault={(next) => {
+              setVault(next);
+              latestVaultRef.current = next;
+            }}
+            onUpdateVault={updateVault}
+            onSwitchToCloudAuth={async () => {
+              await window.daylight.auth.lock();
+              setShowOptionalCloudAuth(true);
+            }}
+            onSwitchToWelcome={async () => {
+              await window.daylight.auth.lock();
+              setShowOptionalCloudAuth(false);
+            }}
           />
 
           <MobileQRModal

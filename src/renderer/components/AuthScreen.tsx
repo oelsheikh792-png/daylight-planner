@@ -53,7 +53,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       const res = await window.daylight.auth.setup({
         password,
         pin: pin || undefined,
-        name: name.trim() || 'Friend',
+        name: name.trim(),
         city: city.city,
         country: city.country,
         lat: city.lat,
@@ -139,7 +139,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <input
                 type="text"
                 className="glass-input w-full px-3.5 py-2.5 text-sm"
-                placeholder={language === 'ar' ? 'مثال: عمر الشيخ' : 'e.g. Omar El Sheikh'}
+                placeholder={language === 'ar' ? 'اسم العرض (اختياري)' : 'Your display name (optional)'}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoFocus

@@ -31,24 +31,24 @@
 }
 
 .dark {
-  --bg-canvas: #090c0b;
-  --glass-bg: rgba(17, 22, 21, 0.82);
-  --glass-bg-strong: rgba(14, 19, 18, 0.94);
-  --glass-border: rgba(255, 255, 255, 0.075);
-  --glass-border-hover: rgba(255, 255, 255, 0.15);
-  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 10px 28px rgba(0, 0, 0, 0.4);
-  --ink-primary: #f1f5f4;
-  --ink-secondary: #adbbb7;
-  --ink-muted: #7f908b;
-  --surface-subtle: rgba(255, 255, 255, 0.045);
-  --surface-hover: rgba(255, 255, 255, 0.085);
+  --bg-canvas: #0a0e14;
+  --glass-bg: rgba(16, 22, 33, 0.84);
+  --glass-bg-strong: rgba(13, 18, 28, 0.94);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border-hover: rgba(255, 255, 255, 0.16);
+  --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 12px 32px rgba(0, 0, 0, 0.45);
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #9fb0c4;
+  --ink-muted: #78899f;
+  --surface-subtle: rgba(255, 255, 255, 0.048);
+  --surface-hover: rgba(255, 255, 255, 0.09);
   --accent: #10b981;
   --accent-soft: rgba(16, 185, 129, 0.15);
   --accent-violet: #a78bfa;
   --accent-violet-soft: rgba(167, 139, 250, 0.15);
   --accent-lime: #a3e635;
   --accent-lime-soft: rgba(163, 230, 53, 0.14);
-  --sidebar-tint: #0d1211;
+  --sidebar-tint: #0c111b;
   --ring-track: rgba(255, 255, 255, 0.09);
 }
 

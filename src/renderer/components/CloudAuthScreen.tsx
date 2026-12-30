@@ -30,6 +30,7 @@ interface CloudAuthScreenProps {
     modules: EnabledModules;
   }) => Promise<{ needsEmailConfirm: boolean }>;
   onContinueGuest: () => Promise<void>;
+  onBackToLocal?: () => void;
 }
 
 const PRESETS: { id: string; labelEn: string; labelAr: string; modules: EnabledModules }[] = [
@@ -71,13 +72,14 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
   onSignIn,
   onSignUp,
   onContinueGuest,
+  onBackToLocal,
 }) => {
   const isAr = language === 'ar';
   const [tab, setTab] = useState<'login' | 'signup'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [cityIdx, setCityIdx] = useState(0); // Zagazig, Sharqia default
+  const [cityIdx, setCityIdx] = useState(1); // Cairo default
   const [presetId, setPresetId] = useState('full');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -104,7 +106,7 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
         const res = await onSignUp({
           email: email.trim(),
           password,
-          name: name.trim() || 'Friend',
+          name: name.trim(),
           cityIdx,
           modules: chosen.modules,
         });
@@ -162,12 +164,12 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
             <ShieldCheck className="w-6 h-6 text-emerald-400" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            {isAr ? 'MY LIFE OS' : 'MY LIFE OS'}
+            {isAr ? 'مزامنة Daylight السحابية' : 'Daylight Cloud Sync'}
           </h1>
           <p className="text-xs text-white/75 mt-1.5">
             {isAr
-              ? 'نظام حياتك الشخصي · مزامنة فورية بين الموبايل واللابتوب'
-              : 'Private personal operating system · Live phone & laptop sync'}
+              ? 'اختياري: مزامنة مخططك بين الموبايل واللابتوب بحساب خاص'
+              : 'Optional cross-device sync between your phone and computer'}
           </p>
         </div>
 
@@ -208,10 +210,9 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
                     <input
                       type="text"
                       className="glass-input w-full px-3 py-2 text-sm"
-                      placeholder={isAr ? 'مثال: عمر الشيخ' : 'e.g. Omar El Sheikh'}
+                      placeholder={isAr ? 'اسم العرض (اختياري)' : 'Display name (optional)'}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      required
                     />
                   </label>
                   <label className="text-xs block space-y-1">
@@ -324,12 +325,16 @@ export const CloudAuthScreen: React.FC<CloudAuthScreenProps> = ({
             type="button"
             disabled={busy}
             onClick={async () => {
+              if (onBackToLocal) {
+                onBackToLocal();
+                return;
+              }
               setBusy(true);
               try { await onContinueGuest(); } finally { setBusy(false); }
             }}
             className="w-full py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)] transition active:scale-[0.98]"
           >
-            {isAr ? 'الدخول كضيف فوراً (بدون تسجيل)' : 'Continue as Guest (No Login Required)'}
+            {isAr ? 'العودة للملفات المحلية على هذا الجهاز' : 'Back to local profiles on this device'}
           </button>
           <p className="text-[10px] text-center" style={{ color: 'var(--ink-muted)' }}>
             {isAr

@@ -22,6 +22,7 @@ import {
   Search,
   SlidersHorizontal,
   Smartphone,
+  Users,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { EnabledModules, Language, NavTab, ThemeMode } from '@shared/types';
@@ -42,6 +43,7 @@ interface SidebarProps {
   onOpenCommand: () => void;
   onOpenCustomize: () => void;
   onOpenMobile: () => void;
+  onOpenProfiles: () => void;
   onLock: () => void;
   seasonBadge: string;
   upcomingExamsCount: number;
@@ -62,6 +64,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCommand,
   onOpenCustomize,
   onOpenMobile,
+  onOpenProfiles,
   onLock,
   seasonBadge,
   upcomingExamsCount,
@@ -74,12 +77,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const m: EnabledModules = { ...DEFAULT_MODULES, ...(modulesProp ?? {}) };
 
-  const initials = (profileName || 'O')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((s) => s[0]?.toUpperCase() ?? '')
-    .join('') || 'O';
+  const cleanName = profileName.trim();
+  const displayProfileLabel = cleanName || (isAr ? 'ملف محلي' : 'Local profile');
+  const initials = cleanName
+    ? cleanName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((s) => s[0]?.toUpperCase() ?? '')
+        .join('') || 'D'
+    : 'D';
 
   const groups: {
     groupKey: 'daily' | 'study' | 'wellness' | 'workspace';
@@ -144,31 +150,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Top Personal Identity */}
         <div className="space-y-2.5">
           <div className={`flex items-center ${slim ? 'justify-center' : 'justify-between'} gap-2`}>
-            <div className={`flex items-center gap-2.5 min-w-0 ${slim ? 'justify-center' : ''}`}>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenProfiles();
+                setMobileOpen(false);
+              }}
+              className={`flex items-center gap-2.5 min-w-0 text-start rounded-xl p-1 -m-1 hover:bg-white/8 transition cursor-pointer ${slim ? 'justify-center' : 'flex-1'}`}
+              title={isAr ? 'الملفات الشخصية والنسخ الاحتياطي' : 'Switch profile & backups'}
+            >
               <motion.div
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.94 }}
-                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0 cursor-pointer border"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.95 }}
+                className="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-sm shadow-sm shrink-0 border"
                 style={{
                   background: 'var(--accent-soft)',
                   borderColor: 'color-mix(in srgb, var(--accent) 34%, transparent)',
                   color: 'var(--accent)',
                 }}
-                onClick={() => handleNav('today')}
-                title={profileName}
               >
                 {initials}
               </motion.div>
               {!slim && (
-                <div className="min-w-0 leading-tight">
+                <div className="min-w-0 leading-tight flex-1">
                   <div className="text-[13px] font-bold truncate text-white tracking-tight">{t.appName}</div>
-                  <div className="text-[11px] font-medium truncate mt-0.5 flex items-center gap-1 text-white/65">
-                    <Sparkles className="w-2.5 h-2.5 shrink-0 text-emerald-400" />
-                    <span className="truncate">{profileName}</span>
+                  <div className="text-[11px] font-medium truncate mt-0.5 flex items-center gap-1 text-white/70">
+                    <Users className="w-2.5 h-2.5 shrink-0 text-emerald-400" />
+                    <span className="truncate">{displayProfileLabel}</span>
                   </div>
                 </div>
               )}
-            </div>
+            </button>
 
             {isMobileDrawer ? (
               <button
@@ -363,25 +375,45 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Tablet & Mobile Compact Header Trigger */}
       <div className="lg:hidden relative z-20 flex items-center justify-between px-3 pt-3 pb-1">
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="glass-pill h-10 px-3 rounded-full flex items-center gap-2 text-xs font-bold"
-        >
-          <Menu className="w-4 h-4" />
-          <span className="truncate max-w-[155px]">{profileName}</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => setMobileOpen(true)}
+            aria-label={isAr ? 'فتح القائمة' : 'Open navigation menu'}
+            className="glass-pill h-10 px-3 rounded-full flex items-center gap-2 text-xs font-bold cursor-pointer"
+          >
+            <Menu className="w-4 h-4" />
+            <span className="truncate max-w-[140px]">{cleanName || t.appName}</span>
+          </button>
+          <button
+            onClick={onOpenProfiles}
+            aria-label={isAr ? 'الملفات الشخصية والنسخ الاحتياطي' : 'Profiles and backups'}
+            className="glass-pill h-10 w-10 rounded-full flex items-center justify-center cursor-pointer"
+            title={isAr ? 'تبديل الملف أو النسخ الاحتياطي' : 'Switch profile & backups'}
+          >
+            <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+          </button>
+        </div>
         <div className="flex items-center gap-1.5">
           <button
             onClick={onOpenCustomize}
-            className="glass-pill h-9 w-9 rounded-full flex items-center justify-center"
+            aria-label={isAr ? 'تخصيص الأقسام' : 'Customize modules'}
+            className="glass-pill h-10 w-10 rounded-full flex items-center justify-center cursor-pointer"
             title="Customize"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
-          <button onClick={onToggleLanguage} className="glass-pill h-9 px-2.5 rounded-full text-xs font-bold">
+          <button
+            onClick={onToggleLanguage}
+            aria-label={language === 'en' ? 'Switch to Arabic' : 'Switch to English'}
+            className="glass-pill h-10 px-3 rounded-full text-xs font-bold cursor-pointer"
+          >
             {language === 'en' ? 'AR' : 'EN'}
           </button>
-          <button onClick={onToggleTheme} className="glass-pill h-9 w-9 rounded-full flex items-center justify-center">
+          <button
+            onClick={onToggleTheme}
+            aria-label={themeMode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+            className="glass-pill h-10 w-10 rounded-full flex items-center justify-center cursor-pointer"
+          >
             {themeMode === 'light' ? <Moon className="w-4 h-4 text-indigo-500" /> : <Sun className="w-4 h-4 text-amber-400" />}
           </button>
         </div>

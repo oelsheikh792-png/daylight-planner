@@ -1,4 +1,4 @@
-// Cloud-backed browser & mobile PWA adapter powered by Supabase Auth + RLS Postgres + Realtime.
+// Local-first multi-profile browser & mobile PWA adapter with optional Supabase Cloud Sync.
 // In the Windows Electron desktop app, window.daylight is provided by preload.ts with local AES-256-GCM encryption.
 import type { DaylightAPI } from '../main/preload';
 import type {
@@ -6,76 +6,383 @@ import type {
   EnabledModules,
   FootballMatch,
   FootballResponse,
+  LocalProfileMeta,
   PrayerTimesData,
   SnapshotMeta,
   SurahReaderData,
   VaultData,
   WeatherData,
 } from '../shared/types';
-import { createDefaultVault, todayKey } from '../shared/defaults';
+import { createDefaultVault, todayKey, uid } from '../shared/defaults';
 import { CITY_PRESETS, DEFAULT_MODULES, LEAGUE_CATALOG } from '../shared/themes';
 import { supabase } from './supabaseClient';
 
 const CACHE_PREFIX = 'daylight_cloud_cache_';
-const GUEST_ACTIVE_KEY = 'daylight_guest_active_v1';
-const GUEST_VAULT_KEY = 'daylight_guest_vault_v1';
-const GUEST_SNAPS_KEY = 'daylight_guest_snaps_v1';
 
-let isGuestActive = false;
-try { isGuestActive = localStorage.getItem(GUEST_ACTIVE_KEY) === '1'; } catch { /* ignore */ }
+// Legacy single-guest keys (preserved & auto-migrated into multi-profile store)
+const LEGACY_GUEST_ACTIVE_KEY = 'daylight_guest_active_v1';
+const LEGACY_GUEST_VAULT_KEY = 'daylight_guest_vault_v1';
+const LEGACY_GUEST_SNAPS_KEY = 'daylight_guest_snaps_v1';
+const LEGACY_DEMO_VAULT_V3 = 'daylight_web_demo_vault_v3';
 
-function readGuestVault(): VaultData {
-  try {
-    const raw = localStorage.getItem(GUEST_VAULT_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as VaultData;
-      parsed.settings.modules = { ...DEFAULT_MODULES, ...(parsed.settings.modules ?? {}) };
-      return parsed;
-    }
-  } catch { /* ignore */ }
-  const seeded = createDefaultVault('Omar El Sheikh', CITY_PRESETS[0]);
-  try { localStorage.setItem(GUEST_VAULT_KEY, JSON.stringify(seeded)); } catch { /* ignore */ }
-  return seeded;
+// Multi-profile local storage keys
+const PROFILES_INDEX_KEY = 'daylight_profiles_index_v1';
+const ACTIVE_PROFILE_KEY = 'daylight_active_profile_v1';
+const PROFILE_VAULT_PREFIX = 'daylight_profile_vault_';
+const PROFILE_SNAPS_PREFIX = 'daylight_profile_snaps_';
+
+const PROFILE_COLORS = [
+  '#10b981',
+  '#22d3ee',
+  '#a78bfa',
+  '#f59e0b',
+  '#38bdf8',
+  '#fb7185',
+];
+
+interface LocalSnap {
+  meta: SnapshotMeta;
+  data: VaultData;
 }
 
-function writeGuestVault(v: VaultData): VaultData {
-  const next = { ...v, updatedAt: Date.now() };
-  try { localStorage.setItem(GUEST_VAULT_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+export function normalizeVaultData(raw: Partial<VaultData> | null | undefined, fallbackName = ''): VaultData {
+  const base = createDefaultVault(fallbackName);
+  if (!raw || typeof raw !== 'object') return base;
+  return {
+    ...base,
+    ...raw,
+    profile: {
+      ...base.profile,
+      ...(raw.profile ?? {}),
+      name: typeof raw.profile?.name === 'string' ? raw.profile.name : fallbackName,
+    },
+    settings: {
+      ...base.settings,
+      ...(raw.settings ?? {}),
+      conflictReminders: raw.settings?.conflictReminders ?? true,
+      modules: { ...DEFAULT_MODULES, ...(raw.settings?.modules ?? {}) },
+      notifications: { ...base.settings.notifications, ...(raw.settings?.notifications ?? {}) },
+      football: { ...base.settings.football, ...(raw.settings?.football ?? {}) },
+    },
+    quran: {
+      ...base.quran,
+      ...(raw.quran ?? {}),
+      wirdLogs: raw.quran?.wirdLogs ?? {},
+      hifzItems: Array.isArray(raw.quran?.hifzItems) ? raw.quran.hifzItems : base.quran.hifzItems,
+    },
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : base.tasks,
+    habits: Array.isArray(raw.habits) ? raw.habits : base.habits,
+    supplements: Array.isArray(raw.supplements) ? raw.supplements : base.supplements,
+    workoutSplits: Array.isArray(raw.workoutSplits) ? raw.workoutSplits : base.workoutSplits,
+    workoutSessions: Array.isArray(raw.workoutSessions) ? raw.workoutSessions : [],
+    courses: Array.isArray(raw.courses) ? raw.courses : [],
+    exams: Array.isArray(raw.exams) ? raw.exams : [],
+    notes: Array.isArray(raw.notes) ? raw.notes : base.notes,
+    timeBlocks: Array.isArray(raw.timeBlocks) ? raw.timeBlocks : [],
+    calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
+    customTrackers: Array.isArray(raw.customTrackers) ? raw.customTrackers : [],
+    waterLogs: raw.waterLogs ?? {},
+    sleepLogs: raw.sleepLogs ?? {},
+    prayerLogs: raw.prayerLogs ?? {},
+    journal: raw.journal ?? {},
+  };
+}
+
+function readProfilesIndexRaw(): LocalProfileMeta[] | null {
+  try {
+    const raw = localStorage.getItem(PROFILES_INDEX_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as LocalProfileMeta[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeProfilesIndex(list: LocalProfileMeta[]): void {
+  try {
+    localStorage.setItem(PROFILES_INDEX_KEY, JSON.stringify(list));
+  } catch {
+    /* ignore quota errors */
+  }
+}
+
+/**
+ * Seamlessly migrates any previously saved single-profile guest/demo vault into the
+ * multi-profile registry so existing users lose zero data when upgrading.
+ */
+function ensureMigratedProfilesIndex(): LocalProfileMeta[] {
+  const existing = readProfilesIndexRaw();
+  if (existing !== null) return existing;
+
+  try {
+    const legacyRaw =
+      localStorage.getItem(LEGACY_GUEST_VAULT_KEY) ??
+      localStorage.getItem(LEGACY_DEMO_VAULT_V3);
+    if (legacyRaw) {
+      const parsed = normalizeVaultData(JSON.parse(legacyRaw), '');
+      const migratedId = uid('prf');
+      const now = Date.now();
+      const meta: LocalProfileMeta = {
+        id: migratedId,
+        name: parsed.profile.name.trim(),
+        avatarColor: PROFILE_COLORS[0],
+        city: parsed.profile.city || 'Cairo',
+        createdAt: now,
+        lastActiveAt: now,
+      };
+      localStorage.setItem(`${PROFILE_VAULT_PREFIX}${migratedId}`, JSON.stringify(parsed));
+
+      const legacySnaps = localStorage.getItem(LEGACY_GUEST_SNAPS_KEY);
+      if (legacySnaps) {
+        localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${migratedId}`, legacySnaps);
+      }
+
+      writeProfilesIndex([meta]);
+      if (localStorage.getItem(LEGACY_GUEST_ACTIVE_KEY) === '1') {
+        localStorage.setItem(ACTIVE_PROFILE_KEY, migratedId);
+      }
+      return [meta];
+    }
+  } catch {
+    /* ignore malformed legacy storage */
+  }
+
+  writeProfilesIndex([]);
+  return [];
+}
+
+export function listLocalProfiles(): LocalProfileMeta[] {
+  return [...ensureMigratedProfilesIndex()].sort((a, b) => b.lastActiveAt - a.lastActiveAt);
+}
+
+export function getActiveLocalProfileId(): string | null {
+  const list = ensureMigratedProfilesIndex();
+  try {
+    const id = localStorage.getItem(ACTIVE_PROFILE_KEY);
+    if (id && list.some((p) => p.id === id)) return id;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function setActiveLocalProfileId(id: string | null): void {
+  try {
+    if (id) {
+      localStorage.setItem(ACTIVE_PROFILE_KEY, id);
+    } else {
+      localStorage.removeItem(ACTIVE_PROFILE_KEY);
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+function readProfileVault(profileId: string): VaultData {
+  const list = ensureMigratedProfilesIndex();
+  const meta = list.find((p) => p.id === profileId);
+  try {
+    const raw = localStorage.getItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
+    if (raw) {
+      return normalizeVaultData(JSON.parse(raw), meta?.name ?? '');
+    }
+  } catch {
+    /* ignore */
+  }
+  const fresh = createDefaultVault(meta?.name ?? '', CITY_PRESETS[1]);
+  try {
+    localStorage.setItem(`${PROFILE_VAULT_PREFIX}${profileId}`, JSON.stringify(fresh));
+  } catch {
+    /* ignore */
+  }
+  return fresh;
+}
+
+function writeProfileVault(profileId: string, v: VaultData): VaultData {
+  const next: VaultData = { ...v, updatedAt: Date.now() };
+  try {
+    localStorage.setItem(`${PROFILE_VAULT_PREFIX}${profileId}`, JSON.stringify(next));
+    // Keep legacy key mirrored for backward compatibility if needed
+    localStorage.setItem(LEGACY_GUEST_VAULT_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  const list = ensureMigratedProfilesIndex();
+  const updatedList = list.map((p) =>
+    p.id === profileId
+      ? {
+          ...p,
+          name: next.profile.name.trim(),
+          city: next.profile.city,
+          lastActiveAt: next.updatedAt,
+        }
+      : p
+  );
+  writeProfilesIndex(updatedList);
   return next;
 }
 
-interface GuestSnap { meta: SnapshotMeta; data: VaultData; }
-function readGuestSnaps(): GuestSnap[] {
+function readProfileSnaps(profileId: string): LocalSnap[] {
   try {
-    const raw = localStorage.getItem(GUEST_SNAPS_KEY);
-    if (raw) return JSON.parse(raw) as GuestSnap[];
-  } catch { /* ignore */ }
+    const raw = localStorage.getItem(`${PROFILE_SNAPS_PREFIX}${profileId}`);
+    if (raw) return JSON.parse(raw) as LocalSnap[];
+  } catch {
+    /* ignore */
+  }
   return [];
 }
-function saveGuestSnap(label: string, reason: SnapshotMeta['reason'], data: VaultData): SnapshotMeta {
+
+function saveProfileSnap(
+  profileId: string,
+  label: string,
+  reason: SnapshotMeta['reason'],
+  data: VaultData
+): SnapshotMeta {
   const serialized = JSON.stringify(data);
   const meta: SnapshotMeta = {
     id: `snap_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    label: label || 'Guest backup',
+    label: label || 'Local restore point',
     reason,
     createdAt: Date.now(),
     sizeBytes: serialized.length,
-    checksum: `guest-${serialized.length.toString(16)}`,
+    checksum: `local-${serialized.length.toString(16)}`,
     counts: computeCounts(data),
   };
-  const next = [{ meta, data }, ...readGuestSnaps()].slice(0, 20);
-  try { localStorage.setItem(GUEST_SNAPS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  const next = [{ meta, data }, ...readProfileSnaps(profileId)].slice(0, 25);
+  try {
+    localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${profileId}`, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
   return meta;
 }
 
-export async function enterGuestMode(): Promise<VaultData> {
-  isGuestActive = true;
-  try { localStorage.setItem(GUEST_ACTIVE_KEY, '1'); } catch { /* ignore */ }
-  const v = readGuestVault();
-  if (readGuestSnaps().length === 0) {
-    saveGuestSnap('Initial Guest Snapshot', 'setup', v);
+export async function createAndEnterLocalProfile(
+  displayName: string,
+  cityIdx = 1,
+  importedVault?: VaultData
+): Promise<VaultData> {
+  const list = ensureMigratedProfilesIndex();
+  const id = uid('prf');
+  const now = Date.now();
+  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
+  const cleanName = displayName.trim();
+  const vault = importedVault
+    ? normalizeVaultData(
+        {
+          ...importedVault,
+          profile: {
+            ...importedVault.profile,
+            name: cleanName || importedVault.profile?.name?.trim() || '',
+          },
+        },
+        cleanName
+      )
+    : createDefaultVault(cleanName, city);
+
+  const meta: LocalProfileMeta = {
+    id,
+    name: vault.profile.name.trim(),
+    avatarColor: PROFILE_COLORS[list.length % PROFILE_COLORS.length],
+    city: vault.profile.city,
+    createdAt: now,
+    lastActiveAt: now,
+  };
+
+  writeProfilesIndex([meta, ...list]);
+  try {
+    localStorage.setItem(`${PROFILE_VAULT_PREFIX}${id}`, JSON.stringify(vault));
+  } catch {
+    /* ignore */
   }
+  saveProfileSnap(id, importedVault ? 'Imported Backup' : 'Initial Profile Setup', importedVault ? 'pre-import' : 'setup', vault);
+  setActiveLocalProfileId(id);
+  return vault;
+}
+
+export async function selectLocalProfile(profileId: string): Promise<VaultData> {
+  const list = ensureMigratedProfilesIndex();
+  const found = list.find((p) => p.id === profileId);
+  if (!found) {
+    throw new Error('Profile not found on this device.');
+  }
+  setActiveLocalProfileId(profileId);
+  const v = readProfileVault(profileId);
+  writeProfilesIndex(
+    list.map((p) => (p.id === profileId ? { ...p, lastActiveAt: Date.now() } : p))
+  );
   return v;
+}
+
+export function deleteLocalProfile(profileId: string): LocalProfileMeta[] {
+  const list = ensureMigratedProfilesIndex().filter((p) => p.id !== profileId);
+  writeProfilesIndex(list);
+  try {
+    localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
+    localStorage.removeItem(`${PROFILE_SNAPS_PREFIX}${profileId}`);
+  } catch {
+    /* ignore */
+  }
+  if (getActiveLocalProfileId() === profileId) {
+    setActiveLocalProfileId(list[0]?.id ?? null);
+  }
+  return list;
+}
+
+export async function enterGuestMode(): Promise<VaultData> {
+  const existing = listLocalProfiles();
+  if (existing.length > 0) {
+    return selectLocalProfile(existing[0].id);
+  }
+  return createAndEnterLocalProfile('');
+}
+
+export function exportVaultJsonFile(vault: VaultData): string {
+  const slug = (vault.profile.name.trim() || 'local-profile')
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 28) || 'profile';
+  const filename = `daylight-backup-${slug}-${todayKey()}.json`;
+  const payload = {
+    format: 'daylight-planner-backup-v1',
+    exportedAt: new Date().toISOString(),
+    vault,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  return filename;
+}
+
+export function parseBackupJson(rawText: string): VaultData {
+  const parsed = JSON.parse(rawText);
+  const candidate =
+    parsed && typeof parsed === 'object' && parsed.format === 'daylight-planner-backup-v1' && parsed.vault
+      ? parsed.vault
+      : parsed;
+  if (!candidate || typeof candidate !== 'object' || (!candidate.profile && !candidate.tasks && !candidate.settings)) {
+    throw new Error('This file is not a valid Daylight Planner JSON backup.');
+  }
+  return normalizeVaultData(candidate, candidate.profile?.name ?? '');
+}
+
+export async function importBackupIntoActiveVault(rawText: string): Promise<VaultData> {
+  const imported = parseBackupJson(rawText);
+  const activeProfileId = getActiveLocalProfileId();
+  if (activeProfileId) {
+    const current = readProfileVault(activeProfileId);
+    saveProfileSnap(activeProfileId, 'Auto backup before JSON import', 'pre-import', current);
+    return writeProfileVault(activeProfileId, imported);
+  }
+  return window.daylight.vault.save(imported);
 }
 
 function cacheVault(userId: string, v: VaultData) {
@@ -85,7 +392,7 @@ function cacheVault(userId: string, v: VaultData) {
 function readCachedVault(userId: string): VaultData | null {
   try {
     const raw = localStorage.getItem(`${CACHE_PREFIX}${userId}`);
-    if (raw) return JSON.parse(raw) as VaultData;
+    if (raw) return normalizeVaultData(JSON.parse(raw));
   } catch { /* ignore */ }
   return null;
 }
@@ -110,8 +417,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export async function signInCloud(email: string, password: string): Promise<VaultData> {
-  isGuestActive = false;
-  try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
+  setActiveLocalProfileId(null);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
   if (!data.user) throw new Error('No user returned.');
@@ -125,13 +431,13 @@ export async function signUpCloud(payload: {
   cityIdx: number;
   modules: EnabledModules;
 }): Promise<{ needsEmailConfirm: boolean; vault?: VaultData }> {
-  const city = CITY_PRESETS[payload.cityIdx] ?? CITY_PRESETS[0];
+  const city = CITY_PRESETS[payload.cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
   const { data, error } = await supabase.auth.signUp({
     email: payload.email,
     password: payload.password,
     options: {
       data: {
-        display_name: payload.name,
+        display_name: payload.name.trim(),
         city_idx: payload.cityIdx,
         modules: payload.modules,
       },
@@ -142,9 +448,8 @@ export async function signUpCloud(payload: {
   if (!data.session || !data.user) {
     return { needsEmailConfirm: true };
   }
-  isGuestActive = false;
-  try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
-  const initial = createDefaultVault(payload.name, city);
+  setActiveLocalProfileId(null);
+  const initial = createDefaultVault(payload.name.trim(), city);
   initial.settings.modules = { ...DEFAULT_MODULES, ...payload.modules };
   await saveVaultRow(data.user.id, initial);
   await createCloudSnapshot(data.user.id, 'Initial Workspace Setup', 'setup', initial).catch(() => {});
@@ -182,15 +487,13 @@ async function ensureAndLoadVault(
     throw error;
   }
   if (data?.data) {
-    const loaded = data.data as VaultData;
-    loaded.settings.modules = { ...DEFAULT_MODULES, ...(loaded.settings.modules ?? {}) };
+    const loaded = normalizeVaultData(data.data as VaultData);
     cacheVault(userId, loaded);
     return loaded;
   }
-  // First login after email confirmation: build user's personalized starting vault from signup metadata
-  const cityIdx = Number(meta?.city_idx ?? 0);
-  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[0];
-  const initial = createDefaultVault(String(meta?.display_name ?? 'Friend'), city);
+  const cityIdx = Number(meta?.city_idx ?? 1);
+  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
+  const initial = createDefaultVault(String(meta?.display_name ?? ''), city);
   if (meta?.modules) {
     initial.settings.modules = { ...DEFAULT_MODULES, ...meta.modules };
   }
@@ -234,11 +537,13 @@ async function createCloudSnapshot(
 }
 
 export function isCloudWebMode(): boolean {
-  return typeof window !== 'undefined' && !window.daylight;
+  return typeof window !== 'undefined' && window.location.protocol.startsWith('http');
 }
 
 export function installWebDemoAdapterIfNeeded(): void {
   if (typeof window === 'undefined' || window.daylight) return;
+
+  ensureMigratedProfilesIndex();
 
   const updateListeners = new Set<(v: VaultData) => void>();
   const lockListeners = new Set<(s: AuthStatus) => void>();
@@ -265,11 +570,11 @@ export function installWebDemoAdapterIfNeeded(): void {
         (payload: any) => {
           const remote = payload.new?.data as VaultData | undefined;
           if (!remote) return;
-          // Ignore echoes of our own writes
           if (remote.updatedAt && remote.updatedAt <= latestLocalUpdatedAt) return;
           latestLocalUpdatedAt = remote.updatedAt ?? Date.now();
-          cacheVault(userId, remote);
-          updateListeners.forEach((cb) => cb(remote));
+          const normalized = normalizeVaultData(remote);
+          cacheVault(userId, normalized);
+          updateListeners.forEach((cb) => cb(normalized));
         }
       )
       .subscribe();
@@ -295,7 +600,8 @@ export function installWebDemoAdapterIfNeeded(): void {
   const api: DaylightAPI = {
     auth: {
       status: async () => {
-        if (isGuestActive) {
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) {
           return makeAuthStatus(true);
         }
         const { data } = await supabase.auth.getSession();
@@ -306,13 +612,13 @@ export function installWebDemoAdapterIfNeeded(): void {
         }
         return makeAuthStatus(false);
       },
-      setup: async () => { throw new Error('Use Sign Up form.'); },
-      unlockPassword: async () => { throw new Error('Use Sign In form.'); },
-      unlockPin: async () => { throw new Error('Use Email & Password.'); },
+      setup: async () => { throw new Error('Use Start Planning.'); },
+      unlockPassword: async () => { throw new Error('Use Start Planning.'); },
+      unlockPin: async () => { throw new Error('Use Start Planning.'); },
       lock: async () => {
-        if (isGuestActive) {
-          isGuestActive = false;
-          try { localStorage.removeItem(GUEST_ACTIVE_KEY); } catch { /* ignore */ }
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) {
+          setActiveLocalProfileId(null);
           const s = makeAuthStatus(false);
           lockListeners.forEach((cb) => cb(s));
           return s;
@@ -328,7 +634,9 @@ export function installWebDemoAdapterIfNeeded(): void {
         return s;
       },
       changePassword: async (_cur, next) => {
-        if (isGuestActive) throw new Error('Sign in with an account to change password.');
+        if (getActiveLocalProfileId()) {
+          throw new Error('Local profiles do not use a password. Connect Cloud Sync to use an account password.');
+        }
         const { error } = await supabase.auth.updateUser({ password: next });
         if (error) throw error;
         return true;
@@ -337,20 +645,22 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     vault: {
       get: async () => {
-        if (isGuestActive) return readGuestVault();
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) return readProfileVault(localProfileId);
         const { data } = await supabase.auth.getSession();
-        if (!data.session?.user) throw new Error('Not signed in.');
-        const uid = data.session.user.id;
-        subscribeRealtime(uid);
-        const v = await ensureAndLoadVault(uid, data.session.user.user_metadata);
+        if (!data.session?.user) throw new Error('No active profile.');
+        const uidVal = data.session.user.id;
+        subscribeRealtime(uidVal);
+        const v = await ensureAndLoadVault(uidVal, data.session.user.user_metadata);
         latestLocalUpdatedAt = v.updatedAt ?? 0;
         return v;
       },
       save: async (v) => {
-        if (isGuestActive) return writeGuestVault(v);
-        const uid = await requireUserId();
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) return writeProfileVault(localProfileId, v);
+        const uidVal = await requireUserId();
         latestLocalUpdatedAt = Date.now();
-        const saved = await saveVaultRow(uid, { ...v, updatedAt: latestLocalUpdatedAt });
+        const saved = await saveVaultRow(uidVal, { ...v, updatedAt: latestLocalUpdatedAt });
         return saved;
       },
       onUpdated: (cb) => { updateListeners.add(cb); return () => updateListeners.delete(cb); },
@@ -358,12 +668,13 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     snapshots: {
       list: async () => {
-        if (isGuestActive) return readGuestSnaps().map((s) => s.meta);
-        const uid = await requireUserId();
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) return readProfileSnaps(localProfileId).map((s) => s.meta);
+        const uidVal = await requireUserId();
         const { data, error } = await supabase
           .from('planner_snapshots')
           .select('id, label, reason, checksum, counts, size_bytes, created_at')
-          .eq('user_id', uid)
+          .eq('user_id', uidVal)
           .order('created_at', { ascending: false })
           .limit(30);
         if (error) throw error;
@@ -378,65 +689,65 @@ export function installWebDemoAdapterIfNeeded(): void {
         }));
       },
       create: async (label) => {
-        if (isGuestActive) return saveGuestSnap(label, 'manual', readGuestVault());
-        const uid = await requireUserId();
-        const current = await ensureAndLoadVault(uid);
-        return createCloudSnapshot(uid, label, 'manual', current);
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) return saveProfileSnap(localProfileId, label, 'manual', readProfileVault(localProfileId));
+        const uidVal = await requireUserId();
+        const current = await ensureAndLoadVault(uidVal);
+        return createCloudSnapshot(uidVal, label, 'manual', current);
       },
       restore: async (id) => {
-        if (isGuestActive) {
-          const snaps = readGuestSnaps();
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) {
+          const snaps = readProfileSnaps(localProfileId);
           const found = snaps.find((s) => s.meta.id === id);
           if (!found) throw new Error('Snapshot not found.');
-          saveGuestSnap('Auto safety backup before restore', 'pre-restore', readGuestVault());
-          const saved = writeGuestVault(found.data);
+          saveProfileSnap(localProfileId, 'Auto safety backup before restore', 'pre-restore', readProfileVault(localProfileId));
+          const saved = writeProfileVault(localProfileId, normalizeVaultData(found.data));
           updateListeners.forEach((cb) => cb(saved));
-          return { vault: saved, snapshots: readGuestSnaps().map((s) => s.meta) };
+          return { vault: saved, snapshots: readProfileSnaps(localProfileId).map((s) => s.meta) };
         }
-        const uid = await requireUserId();
-        const current = await ensureAndLoadVault(uid);
-        await createCloudSnapshot(uid, 'Auto safety backup before restore', 'pre-restore', current);
+        const uidVal = await requireUserId();
+        const current = await ensureAndLoadVault(uidVal);
+        await createCloudSnapshot(uidVal, 'Auto safety backup before restore', 'pre-restore', current);
         const { data, error } = await supabase
           .from('planner_snapshots')
           .select('data')
-          .eq('user_id', uid)
+          .eq('user_id', uidVal)
           .eq('id', id)
           .single();
         if (error || !data?.data) throw new Error('Snapshot not found.');
         latestLocalUpdatedAt = Date.now();
-        const restored = await saveVaultRow(uid, { ...(data.data as VaultData), updatedAt: latestLocalUpdatedAt });
+        const restored = await saveVaultRow(uidVal, { ...normalizeVaultData(data.data as VaultData), updatedAt: latestLocalUpdatedAt });
         updateListeners.forEach((cb) => cb(restored));
         const list = await api.snapshots.list();
         return { vault: restored, snapshots: list };
       },
       remove: async (id) => {
-        if (isGuestActive) {
-          const next = readGuestSnaps().filter((s) => s.meta.id !== id);
-          try { localStorage.setItem(GUEST_SNAPS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+        const localProfileId = getActiveLocalProfileId();
+        if (localProfileId) {
+          const next = readProfileSnaps(localProfileId).filter((s) => s.meta.id !== id);
+          try { localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${localProfileId}`, JSON.stringify(next)); } catch { /* ignore */ }
           return next.map((s) => s.meta);
         }
-        const uid = await requireUserId();
-        await supabase.from('planner_snapshots').delete().eq('user_id', uid).eq('id', id);
+        const uidVal = await requireUserId();
+        await supabase.from('planner_snapshots').delete().eq('user_id', uidVal).eq('id', id);
         return api.snapshots.list();
       },
       exportEncrypted: async () => {
-        alert('Use "Export Readable JSON" on the web/mobile app, or open the Windows desktop app for .daylight-backup encryption.');
+        alert('Use "Export JSON Backup" on web & mobile, or open the Windows desktop app for AES-256-GCM .daylight-backup files.');
         return { canceled: true };
       },
       importEncrypted: async () => {
-        alert('Encrypted .daylight-backup import runs in the Windows desktop app.');
+        alert('Encrypted .daylight-backup import runs in the Windows desktop app. On web & mobile, use "Import JSON Backup".');
         return { canceled: true };
       },
       exportJson: async () => {
-        const v = isGuestActive ? readGuestVault() : await ensureAndLoadVault(await requireUserId());
-        const blob = new Blob([JSON.stringify(v, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `planner-backup-${todayKey()}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-        return { canceled: false, filePath: a.download };
+        const localProfileId = getActiveLocalProfileId();
+        const v = localProfileId
+          ? readProfileVault(localProfileId)
+          : await ensureAndLoadVault(await requireUserId());
+        const filename = exportVaultJsonFile(v);
+        return { canceled: false, filePath: filename };
       },
     },
     services: {
@@ -565,7 +876,7 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     app: {
       openQuickNote: async () => {
-        alert('On mobile & web, open the Notes tab to add sticky notes (synced live to your account!). The floating Ctrl+Alt+N window runs in the Windows desktop app.');
+        alert('On mobile & web, open the Notes tab to add sticky notes. The floating Ctrl+Alt+N window runs in the Windows desktop app.');
       },
       closeQuickNote: async () => {},
       saveQuickNote: async () => true,
@@ -574,11 +885,13 @@ export function installWebDemoAdapterIfNeeded(): void {
         alert('Desktop notifications run in the standalone Windows app.');
         return true;
       },
-      getVersion: async () => '2.0.0-cloud-sync',
+      getVersion: async () => '3.0.0-daylight',
       getRepoInfo: async () => ({
         path: 'https://github.com/oelsheikh792-png/daylight-planner',
         isGitRepo: true,
-        userDataPath: 'Supabase Cloud (eu-central-1 · RLS protected)',
+        userDataPath: getActiveLocalProfileId()
+          ? 'Browser LocalStorage (this device only)'
+          : 'Supabase Cloud (eu-central-1 · RLS protected)',
       }),
       createDesktopShortcut: async () => ({
         ok: true,

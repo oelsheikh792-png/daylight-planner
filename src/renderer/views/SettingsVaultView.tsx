@@ -13,6 +13,8 @@ import {
   Trash2,
   AppWindow,
   Save,
+  Users,
+  HardDrive,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type {
@@ -29,6 +31,12 @@ import {
   SEASON_THEMES,
 } from '@shared/themes';
 import { getT } from '@shared/i18n';
+import {
+  exportVaultJsonFile,
+  getActiveLocalProfileId,
+  importBackupIntoActiveVault,
+  isCloudWebMode,
+} from '../webAdapter';
 
 interface SettingsVaultViewProps {
   vault: VaultData;
@@ -36,6 +44,7 @@ interface SettingsVaultViewProps {
   onUpdate: (updater: (prev: VaultData) => VaultData) => void;
   onReplaceVault: (next: VaultData) => void;
   onAuthStatusChange: (next: AuthStatus) => void;
+  onOpenProfiles?: () => void;
 }
 
 export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
@@ -44,10 +53,14 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
   onUpdate,
   onReplaceVault,
   onAuthStatusChange,
+  onOpenProfiles,
 }) => {
   const lang = vault.settings.language;
   const isAr = lang === 'ar';
   const t = getT(lang);
+  const isWeb = isCloudWebMode();
+  const isLocalProfile = Boolean(getActiveLocalProfileId());
+  const jsonFileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
   const [snapLabel, setSnapLabel] = useState('');
@@ -164,13 +177,44 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
       className="max-w-[1440px] mx-auto px-4 pb-8 pt-2 space-y-4"
     >
       <div className="glass-card p-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-2xl sm:text-3xl font-semibold">{t.settings.title}</h1>
-        {feedback && (
-          <div className="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            {feedback}
-          </div>
-        )}
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold">{t.settings.title}</h1>
+          <p className="text-xs mt-1 flex items-center gap-1.5" style={{ color: 'var(--ink-secondary)' }}>
+            <HardDrive className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+            <span>
+              {!isWeb
+                ? isAr
+                  ? 'مخزن محلي مشفر على جهازك (AES-256-GCM)'
+                  : 'Encrypted locally on this computer (AES-256-GCM)'
+                : isLocalProfile
+                ? isAr
+                  ? 'محفوظ محلياً في هذا المتصفح فقط (لا يتزامن بين الأجهزة إلا مع المزامنة السحابية الاختيارية)'
+                  : 'Stored locally in this browser on this device (does not sync across devices unless Cloud Sync is connected)'
+                : isAr
+                ? 'متصل بالمزامنة السحابية الاختيارية عبر الأجهزة'
+                : 'Synced across signed-in devices via optional Cloud Sync'}
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {onOpenProfiles && (
+            <button
+              type="button"
+              onClick={onOpenProfiles}
+              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+              style={{ background: 'var(--accent)' }}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>{isAr ? 'الملفات الشخصية والنسخ الاحتياطي' : 'Profiles & JSON Backups'}</span>
+            </button>
+          )}
+          {feedback && (
+            <div className="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {feedback}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -349,6 +393,19 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
 
           <div className="space-y-2 text-xs">
             <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
+              <span>{isAr ? 'تنبيهات تعارض المواعيد في اليوم والتقويم' : 'Scheduling conflict alerts on Today & Calendar'}</span>
+              <input
+                type="checkbox"
+                checked={vault.settings.conflictReminders !== false}
+                onChange={(e) =>
+                  onUpdate((prev) => ({
+                    ...prev,
+                    settings: { ...prev.settings, conflictReminders: e.target.checked },
+                  }))
+                }
+              />
+            </label>
+            <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
               <span>{t.settings.keepTray}</span>
               <input
                 type="checkbox"
@@ -519,42 +576,79 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
         {/* Backup Export/Import + Git Info */}
         <div className="lg:col-span-4 space-y-4">
           <div className="glass-card p-5 space-y-3">
-            <div className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-              Encrypted Backup File
+            <div className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+              {isAr ? 'النسخ الاحتياطي الشخصي (تصدير واستيراد)' : 'Personal Backups (Export & Import)'}
             </div>
-            <input
-              type="password"
-              className="glass-input w-full px-3 py-2 text-xs"
-              placeholder="Backup passphrase (6+ chars)"
-              value={backupPassphrase}
-              onChange={(e) => setBackupPassphrase(e.target.value)}
-            />
             <div className="flex flex-col gap-2">
               <button
-                onClick={handleExportEncrypted}
-                className="w-full py-2 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5"
+                type="button"
+                onClick={() => {
+                  const file = exportVaultJsonFile(vault);
+                  flash(isAr ? `تم تصدير ${file}` : `Exported ${file}`);
+                }}
+                className="w-full py-2.5 rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
                 style={{ background: 'var(--accent)' }}
               >
                 <Download className="w-3.5 h-3.5" />
-                {t.settings.exportEncrypted}
+                <span>{isAr ? 'تصدير نسخة JSON احتياطية' : 'Export JSON Backup'}</span>
               </button>
+              <input
+                ref={jsonFileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const text = await file.text();
+                    const imported = await importBackupIntoActiveVault(text);
+                    onReplaceVault(imported);
+                    const list = await window.daylight.snapshots.list();
+                    setSnapshots(list);
+                    flash(isAr ? 'تم استيراد ملف JSON وحفظ نسخة أمان!' : 'JSON backup imported & safety snapshot saved!');
+                  } catch (err: any) {
+                    flash(err?.message ?? 'Invalid JSON backup file.');
+                  }
+                }}
+              />
               <button
-                onClick={handleImportEncrypted}
-                className="w-full py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1.5"
+                type="button"
+                onClick={() => jsonFileInputRef.current?.click()}
+                className="w-full py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5" />
-                {t.settings.importBackup}
-              </button>
-              <button
-                onClick={async () => {
-                  const res = await window.daylight.snapshots.exportJson();
-                  if (!res.canceled) flash(`Exported JSON to ${res.filePath}`);
-                }}
-                className="w-full py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)]"
-              >
-                {t.settings.exportJson}
+                <span>{isAr ? 'استيراد نسخة JSON احتياطية' : 'Import JSON Backup'}</span>
               </button>
             </div>
+            {!isWeb && (
+              <div className="pt-2 border-t border-[var(--glass-border)] space-y-2">
+                <input
+                  type="password"
+                  className="glass-input w-full px-3 py-2 text-xs"
+                  placeholder="Encrypted backup passphrase (6+ chars)"
+                  value={backupPassphrase}
+                  onChange={(e) => setBackupPassphrase(e.target.value)}
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={handleExportEncrypted}
+                    className="py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{t.settings.exportEncrypted}</span>
+                  </button>
+                  <button
+                    onClick={handleImportEncrypted}
+                    className="py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] flex items-center justify-center gap-1"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{t.settings.importBackup}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="glass-card p-4 space-y-1.5 text-xs">

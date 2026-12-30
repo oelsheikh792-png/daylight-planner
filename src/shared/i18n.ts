@@ -2,7 +2,7 @@ import type { Language } from './types';
 
 export const TRANSLATIONS = {
   en: {
-    appName: 'MY LIFE OS',
+    appName: 'Daylight Planner',
     navGroups: {
       daily: 'Overview',
       study: 'Study',
@@ -10,7 +10,7 @@ export const TRANSLATIONS = {
       workspace: 'Workspace',
     },
     nav: {
-      today: 'Dashboard',
+      today: 'Today',
       analytics: 'Analytics',
       week: 'Calendar',
       exams: 'Finals & Exams',
@@ -253,7 +253,7 @@ export const TRANSLATIONS = {
     },
   },
   ar: {
-    appName: 'MY LIFE OS',
+    appName: 'Daylight Planner',
     navGroups: {
       daily: 'نظرة عامة',
       study: 'الدراسة',
@@ -261,7 +261,7 @@ export const TRANSLATIONS = {
       workspace: 'مساحة العمل',
     },
     nav: {
-      today: 'لوحة اليوم',
+      today: 'اليوم',
       analytics: 'التحليلات',
       week: 'التقويم',
       exams: 'الفاينال والامتحانات',
