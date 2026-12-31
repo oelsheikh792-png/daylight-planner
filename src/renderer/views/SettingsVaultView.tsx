@@ -15,6 +15,8 @@ import {
   Save,
   Users,
   HardDrive,
+  Lock,
+  AlertTriangle,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import type {
@@ -32,10 +34,16 @@ import {
 } from '@shared/themes';
 import { getT } from '@shared/i18n';
 import {
+  deleteCloudAccountAndData,
+  deleteLocalProfile,
+  enableWebCryptoOnActiveProfile,
   exportVaultJsonFile,
   getActiveLocalProfileId,
   importBackupIntoActiveVault,
   isCloudWebMode,
+  listLocalProfiles,
+  selectLocalProfile,
+  wipeAllLocalBrowserData,
 } from '../webAdapter';
 
 interface SettingsVaultViewProps {
@@ -68,11 +76,16 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
   const [feedback, setFeedback] = useState('');
   const [repoInfo, setRepoInfo] = useState<{ path: string; isGitRepo: boolean; userDataPath: string } | null>(null);
 
-  // Password / PIN forms
+  // Password / PIN / WebCrypto / Deletion forms
   const [curPw, setCurPw] = useState('');
   const [newPw, setNewPw] = useState('');
   const [pinPw, setPinPw] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [webPassphrase, setWebPassphrase] = useState('');
+  const [webPassConfirm, setWebPassConfirm] = useState('');
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const activeLocalId = getActiveLocalProfileId();
+  const activeLocalMeta = listLocalProfiles().find((p) => p.id === activeLocalId);
 
   const flash = (msg: string) => {
     setFeedback(msg);
@@ -166,7 +179,8 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
     { id: 'autumn', label: isAr ? SEASON_THEMES.autumn.labelAr : SEASON_THEMES.autumn.labelEn },
     { id: 'winter', label: isAr ? SEASON_THEMES.winter.labelAr : SEASON_THEMES.winter.labelEn },
     { id: 'ramadan', label: isAr ? SEASON_THEMES.ramadan.labelAr : SEASON_THEMES.ramadan.labelEn },
-    { id: 'eid', label: isAr ? SEASON_THEMES.eid.labelAr : SEASON_THEMES.eid.labelEn },
+    { id: 'eid-fitr', label: isAr ? SEASON_THEMES['eid-fitr'].labelAr : SEASON_THEMES['eid-fitr'].labelEn },
+    { id: 'eid-adha', label: isAr ? SEASON_THEMES['eid-adha'].labelAr : SEASON_THEMES['eid-adha'].labelEn },
     { id: 'christmas', label: isAr ? SEASON_THEMES.christmas.labelAr : SEASON_THEMES.christmas.labelEn },
   ];
 
@@ -360,7 +374,7 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <label className="text-xs space-y-1 block">
               <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.settings.animations}</span>
               <select
@@ -371,6 +385,27 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
                 <option value="full">{t.settings.animFull}</option>
                 <option value="subtle">{t.settings.animSubtle}</option>
                 <option value="off">{t.settings.animOff}</option>
+              </select>
+            </label>
+            <label className="text-xs space-y-1 block">
+              <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {isAr ? 'تعديل التاريخ الهجري (رؤية الهلال)' : 'Hijri Date Offset (Moon Sighting)'}
+              </span>
+              <select
+                className="glass-input w-full px-3 py-2 text-xs tabular"
+                value={vault.settings.hijriOffsetDays ?? 0}
+                onChange={(e) =>
+                  onUpdate((prev) => ({
+                    ...prev,
+                    settings: { ...prev.settings, hijriOffsetDays: Number(e.target.value) },
+                  }))
+                }
+              >
+                <option value={-2}>-2 days</option>
+                <option value={-1}>-1 day</option>
+                <option value={0}>0 (Standard AlAdhan)</option>
+                <option value={1}>+1 day</option>
+                <option value={2}>+2 days</option>
               </select>
             </label>
             <label className="flex items-center gap-2 text-xs pt-5 cursor-pointer">
@@ -494,21 +529,101 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
             </select>
           </label>
 
-          <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="Current password" value={curPw} onChange={(e) => setCurPw(e.target.value)} required />
-            <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="New password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required />
-            <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white">
-              {t.settings.changePassword}
-            </button>
-          </form>
+          {!isWeb ? (
+            <>
+              <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="Current password" value={curPw} onChange={(e) => setCurPw(e.target.value)} required />
+                <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="New password" value={newPw} onChange={(e) => setNewPw(e.target.value)} required />
+                <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white">
+                  {t.settings.changePassword}
+                </button>
+              </form>
 
-          <form onSubmit={handleSetPin} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="Master password" value={pinPw} onChange={(e) => setPinPw(e.target.value)} required />
-            <input type="password" inputMode="numeric" maxLength={6} className="glass-input px-3 py-1.5 text-xs tabular" placeholder={authStatus.hasPin ? 'New PIN (blank removes)' : 'Set 4-6 digit PIN'} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))} />
-            <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)]">
-              {t.settings.managePin}
-            </button>
-          </form>
+              <form onSubmit={handleSetPin} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input type="password" className="glass-input px-3 py-1.5 text-xs" placeholder="Master password" value={pinPw} onChange={(e) => setPinPw(e.target.value)} required />
+                <input type="password" inputMode="numeric" maxLength={6} className="glass-input px-3 py-1.5 text-xs tabular" placeholder={authStatus.hasPin ? 'New PIN (blank removes)' : 'Set 4-6 digit PIN'} value={newPin} onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ''))} />
+                <button type="submit" className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)] border border-[var(--glass-border)]">
+                  {t.settings.managePin}
+                </button>
+              </form>
+            </>
+          ) : isLocalProfile ? (
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--glass-border)] space-y-2.5 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 text-emerald-500" />
+                  {isAr ? 'تشفير الملف المحلي في المتصفح (AES-GCM-256)' : 'Local Browser Vault Encryption (AES-GCM-256)'}
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${activeLocalMeta?.encrypted ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-300'}`}>
+                  {activeLocalMeta?.encrypted ? (isAr ? 'مشفّر' : 'Encrypted') : (isAr ? 'غير مشفّر' : 'Unencrypted')}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+                {isAr
+                  ? 'اسم العرض وحده ليس تشفيراً. يمكنك حماية هذا الملف بكلمة مرور قوية (8+ أحرف) لتشفير بياناتك في المتصفح عبر Web Crypto (PBKDF2 + AES-GCM-256).'
+                  : 'A display name is not encryption. Set an 8+ character passphrase to encrypt this profile at rest in browser storage using Web Crypto (PBKDF2-SHA256 + AES-GCM-256).'}
+              </p>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (webPassphrase.length < 8) {
+                    flash('Passphrase must be at least 8 characters.');
+                    return;
+                  }
+                  if (webPassphrase !== webPassConfirm) {
+                    flash('Passphrases do not match.');
+                    return;
+                  }
+                  try {
+                    await enableWebCryptoOnActiveProfile(webPassphrase);
+                    setWebPassphrase('');
+                    setWebPassConfirm('');
+                    flash('Local profile encrypted with AES-GCM-256!');
+                  } catch (err: any) {
+                    flash(err?.message ?? 'Encryption failed.');
+                  }
+                }}
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+              >
+                <input
+                  type="password"
+                  minLength={8}
+                  placeholder={isAr ? 'كلمة مرور التشفير (8+)' : 'Passphrase (8+ chars)'}
+                  value={webPassphrase}
+                  onChange={(e) => setWebPassphrase(e.target.value)}
+                  className="glass-input px-3 py-1.5 text-xs"
+                  required
+                />
+                <input
+                  type="password"
+                  minLength={8}
+                  placeholder={isAr ? 'تأكيد كلمة المرور' : 'Confirm passphrase'}
+                  value={webPassConfirm}
+                  onChange={(e) => setWebPassConfirm(e.target.value)}
+                  className="glass-input px-3 py-1.5 text-xs"
+                  required
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                >
+                  {activeLocalMeta?.encrypted
+                    ? isAr
+                      ? 'تحديث كلمة التشفير'
+                      : 'Rotate passphrase'
+                    : isAr
+                    ? 'تفعيل التشفير'
+                    : 'Encrypt profile'}
+                </button>
+              </form>
+            </div>
+          ) : (
+            <div className="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--glass-border)] text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+              {isAr
+                ? 'أنت مسجل الدخول عبر Supabase Auth مع عزل كامل للبيانات (Row-Level Security) بحيث لا يمكن لأي مستخدم آخر قراءة أو تعديل خزنتك.'
+                : 'Authenticated via Supabase Auth (JWT + bcrypt) with strict PostgreSQL Row-Level Security (auth.uid() = user_id) isolating your vault from all other users.'}
+            </div>
+          )}
         </div>
 
         {/* Restore Points / Rollback */}
@@ -675,6 +790,94 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
 
       {/* Custom Special Occasions Manager */}
       <CustomOccasionsCard vault={vault} onUpdate={onUpdate} />
+
+      {/* Account Deletion & Local Data Wipe (Phase 9E) */}
+      {isWeb && (
+        <div className="glass-card p-5 space-y-3 border border-rose-500/30">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-400">
+            <AlertTriangle className="w-4 h-4" />
+            <span>
+              {isAr ? 'إدارة حذف البيانات والحساب' : 'Data & Account Deletion'}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+            {isAr
+              ? 'يمكنك تصدير نسخة احتياطية JSON أولاً، ثم حذف الملف المحلي الحالي أو مسح جميع بيانات المتصفح والمستندات المخزنة على هذا الجهاز، أو حذف حساب المزامنة السحابية نهائياً.'
+              : 'Export a JSON backup first if needed. Below you can delete the active local profile, wipe all browser & IndexedDB data on this device, or permanently delete your Cloud Sync account and server records.'}
+          </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {activeLocalId && (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!confirm('Delete the current local profile from this browser?')) return;
+                  deleteLocalProfile(activeLocalId);
+                  const nextId = getActiveLocalProfileId();
+                  if (nextId) {
+                    const nextV = await selectLocalProfile(nextId);
+                    onReplaceVault(nextV);
+                  } else {
+                    const locked = await window.daylight.auth.lock();
+                    onAuthStatusChange(locked);
+                  }
+                }}
+                className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 cursor-pointer"
+              >
+                {isAr ? 'حذف الملف المحلي الحالي' : 'Delete Current Local Profile'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !confirm(
+                    'Wipe ALL local profiles, cached Surahs, and uploaded documents from this browser?'
+                  )
+                ) {
+                  return;
+                }
+                await wipeAllLocalBrowserData();
+                const locked = await window.daylight.auth.lock();
+                onAuthStatusChange(locked);
+              }}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 cursor-pointer"
+            >
+              {isAr ? 'مسح جميع البيانات المحلية على هذا المتصفح' : 'Wipe All Local Browser Data'}
+            </button>
+
+            {!isLocalProfile && !vault.isDemo && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={deleteConfirmText}
+                  onChange={(e) => setDeleteConfirmText(e.target.value)}
+                  placeholder='Type "DELETE" to confirm account removal'
+                  className="glass-input px-3 py-1.5 text-xs min-w-[230px]"
+                />
+                <button
+                  type="button"
+                  disabled={deleteConfirmText.trim() !== 'DELETE'}
+                  onClick={async () => {
+                    try {
+                      await deleteCloudAccountAndData();
+                      setDeleteConfirmText('');
+                      const locked = await window.daylight.auth.lock();
+                      onAuthStatusChange(locked);
+                    } catch (err: any) {
+                      flash(err?.message ?? 'Could not delete cloud account.');
+                    }
+                  }}
+                  className="min-h-[38px] px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white cursor-pointer"
+                >
+                  {isAr ? 'حذف الحساب السحابي نهائياً' : 'Permanently Delete Cloud Account'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };
@@ -744,8 +947,9 @@ const CustomOccasionsCard: React.FC<{
           <option value="summer">Summer</option>
           <option value="autumn">Autumn</option>
           <option value="winter">Winter</option>
-          <option value="eid">Eid Glow</option>
-          <option value="ramadan">Twilight Stars</option>
+          <option value="ramadan">Ramadan</option>
+          <option value="eid-fitr">Eid al-Fitr</option>
+          <option value="eid-adha">Eid al-Adha</option>
           <option value="christmas">Winter Lights</option>
         </select>
         <button

@@ -2,13 +2,18 @@ import React, { useEffect, useState } from 'react';
 import {
   Home,
   CalendarDays,
-  FileCheck2,
-  Dumbbell,
-  Plus,
-  Droplets,
+  GraduationCap,
   BookOpen,
+  LayoutGrid,
+  Dumbbell,
+  FileCheck2,
+  Trophy,
+  BarChart3,
   StickyNote,
-  CheckSquare,
+  Settings,
+  Bell,
+  Timer,
+  Droplets,
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -18,197 +23,243 @@ import { DEFAULT_MODULES } from '@shared/themes';
 interface MobileBottomBarProps {
   vault: VaultData;
   activeTab: NavTab;
+  unreadNotifications: number;
   onSelect: (tab: NavTab) => void;
   onQuickWater: () => void;
-  onQuickQuran: () => void;
-  onQuickTask: (title: string) => void;
-  onOpenNote: () => void;
+  onOpenNotifications: () => void;
+  onOpenFocusMode: () => void;
 }
 
 export const MobileBottomBar: React.FC<MobileBottomBarProps> = ({
   vault,
   activeTab,
+  unreadNotifications,
   onSelect,
   onQuickWater,
-  onQuickQuran,
-  onQuickTask,
-  onOpenNote,
+  onOpenNotifications,
+  onOpenFocusMode,
 }) => {
   const isAr = vault.settings.language === 'ar';
   const modules: EnabledModules = { ...DEFAULT_MODULES, ...(vault.settings.modules ?? {}) };
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [taskText, setTaskText] = useState('');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
-    if (!sheetOpen) return;
+    if (!moreOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setSheetOpen(false);
+      if (e.key === 'Escape') setMoreOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [sheetOpen]);
+  }, [moreOpen]);
 
-  const items: { id: NavTab; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
+  const primaryTabs: {
+    id: NavTab;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    label: string;
+  }[] = [
     { id: 'today', icon: Home, label: isAr ? 'اليوم' : 'Today' },
     modules.week
-      ? { id: 'week', icon: CalendarDays, label: isAr ? 'الأسبوع' : 'Week' }
+      ? { id: 'week', icon: CalendarDays, label: isAr ? 'التقويم' : 'Calendar' }
       : { id: 'notes', icon: StickyNote, label: isAr ? 'ملاحظات' : 'Notes' },
-    modules.exams
-      ? { id: 'exams', icon: FileCheck2, label: isAr ? 'فاينال' : 'Exams' }
-      : { id: 'courses', icon: FileCheck2, label: isAr ? 'مواد' : 'Study' },
-    modules.gym || modules.hydrationSleep || modules.supplements
-      ? { id: 'health', icon: Dumbbell, label: isAr ? 'الصحة' : 'Health' }
-      : { id: 'quran', icon: BookOpen, label: isAr ? 'قرآن' : 'Quran' },
+    modules.courses || modules.exams
+      ? { id: 'courses', icon: GraduationCap, label: isAr ? 'الجامعة' : 'Academic' }
+      : { id: 'analytics', icon: BarChart3, label: isAr ? 'تحليلات' : 'Analytics' },
+    modules.quran
+      ? { id: 'quran', icon: BookOpen, label: isAr ? 'القرآن' : 'Islamic' }
+      : { id: 'health', icon: Dumbbell, label: isAr ? 'الصحة' : 'Health' },
+  ];
+
+  const isPrimaryActive = primaryTabs.some((t) => t.id === activeTab);
+
+  const moreDestinations: {
+    id: NavTab;
+    icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+    label: string;
+    enabled: boolean;
+  }[] = [
+    { id: 'exams', icon: FileCheck2, label: isAr ? 'الامتحانات والعد التنازلي' : 'Exams & Countdowns', enabled: Boolean(modules.exams) },
+    { id: 'health', icon: Dumbbell, label: isAr ? 'الصحة والجيم والماء' : 'Health, Gym & Sleep', enabled: Boolean(modules.gym || modules.hydrationSleep || modules.supplements) },
+    { id: 'football', icon: Trophy, label: isAr ? 'مركز كرة القدم' : 'Football Center', enabled: Boolean(modules.football) },
+    { id: 'analytics', icon: BarChart3, label: isAr ? 'التحليلات والإحصاءات' : 'Life Analytics', enabled: modules.analytics !== false },
+    { id: 'notes', icon: StickyNote, label: isAr ? 'الملاحظات واليوميات' : 'Notes & Journal', enabled: Boolean(modules.notes) },
+    { id: 'settings', icon: Settings, label: isAr ? 'الإعدادات والأمان' : 'Settings & Security', enabled: true },
   ];
 
   return (
     <>
-      {/* Floating frosted-glass bottom dock on mobile screens */}
+      {/* Clean docked mobile & tablet bottom bar — safe-area padded, zero content-overlapping protruding buttons */}
       <nav
-        aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-3 inset-x-3 z-40 glass-card-strong rounded-3xl px-2 py-1.5 flex items-center justify-around shadow-xl"
+        aria-label={isAr ? 'التنقل السفلي' : 'Bottom navigation'}
+        style={{
+          paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom, 0px))',
+        }}
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--glass-bg-strong)] backdrop-blur-xl border-t border-[var(--glass-border)] px-2 pt-1.5"
       >
-        {items.slice(0, 2).map(({ id, icon: Icon, label }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              onClick={() => onSelect(id)}
-              className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl transition"
-              style={{ color: active ? 'var(--accent)' : 'var(--ink-muted)' }}
-            >
-              {active && (
-                <motion.span
-                  layoutId="mobileDockActive"
-                  className="absolute inset-0 rounded-2xl"
-                  style={{ background: 'var(--accent-soft)' }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                />
-              )}
-              <Icon className="relative z-10 w-5 h-5" />
-              <span className="relative z-10 text-[10px] font-bold">{label}</span>
-            </button>
-          );
-        })}
+        <div className="max-w-lg mx-auto grid grid-cols-5 gap-1">
+          {primaryTabs.map(({ id, icon: Icon, label }) => {
+            const active = activeTab === id && !moreOpen;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onSelect(id);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className="relative min-h-[48px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
+                style={{ color: active ? 'var(--accent)' : 'var(--ink-secondary)' }}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="mobileNavPill"
+                    className="absolute inset-0 rounded-xl"
+                    style={{ background: 'var(--accent-soft)' }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                  />
+                )}
+                <Icon className="relative z-10 w-5 h-5" strokeWidth={active ? 2.2 : 1.85} />
+                <span className="relative z-10 text-[11px] font-semibold leading-tight truncate max-w-full">
+                  {label}
+                </span>
+              </button>
+            );
+          })}
 
-        {/* Central elevated "+" Quick Log FAB */}
-        <motion.button
-          whileTap={{ scale: 0.88 }}
-          onClick={() => setSheetOpen(true)}
-          className="w-12 h-12 -mt-6 rounded-2xl text-white flex items-center justify-center shadow-lg border-2 border-white/70"
-          style={{ background: 'var(--accent)' }}
-          aria-label="Quick log"
-        >
-          <Plus className="w-6 h-6" strokeWidth={2.6} />
-        </motion.button>
-
-        {items.slice(2).map(({ id, icon: Icon, label }) => {
-          const active = activeTab === id;
-          return (
-            <button
-              key={id}
-              onClick={() => onSelect(id)}
-              className="relative flex flex-col items-center gap-0.5 px-3 py-1 rounded-2xl transition"
-              style={{ color: active ? 'var(--accent)' : 'var(--ink-muted)' }}
-            >
-              {active && (
-                <motion.span
-                  layoutId="mobileDockActive"
-                  className="absolute inset-0 rounded-2xl"
-                  style={{ background: 'var(--accent-soft)' }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                />
+          {/* 5th Tab: More & Quick Actions */}
+          <button
+            type="button"
+            onClick={() => setMoreOpen((o) => !o)}
+            aria-expanded={moreOpen}
+            className="relative min-h-[48px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition cursor-pointer"
+            style={{
+              color: moreOpen || !isPrimaryActive ? 'var(--accent)' : 'var(--ink-secondary)',
+            }}
+          >
+            {(moreOpen || !isPrimaryActive) && (
+              <span
+                className="absolute inset-0 rounded-xl"
+                style={{ background: 'var(--accent-soft)' }}
+              />
+            )}
+            <span className="relative z-10 inline-flex">
+              <LayoutGrid className="w-5 h-5" strokeWidth={moreOpen || !isPrimaryActive ? 2.2 : 1.85} />
+              {unreadNotifications > 0 && (
+                <span className="absolute -top-1 -end-1.5 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-slate-950" />
               )}
-              <Icon className="relative z-10 w-5 h-5" />
-              <span className="relative z-10 text-[10px] font-bold">{label}</span>
-            </button>
-          );
-        })}
+            </span>
+            <span className="relative z-10 text-[11px] font-semibold leading-tight">
+              {isAr ? 'المزيد' : 'More'}
+            </span>
+          </button>
+        </div>
       </nav>
 
-      {/* Mobile Quick Log Bottom Sheet */}
+      {/* Progressive Disclosure "More & Quick Actions" Sheet */}
       <AnimatePresence>
-        {sheetOpen && (
+        {moreOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={() => setSheetOpen(false)}
-            className="md:hidden fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-sm flex items-end"
+            onClick={() => setMoreOpen(false)}
+            className="lg:hidden fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-end"
           >
             <motion.div
               initial={{ y: 320 }}
               animate={{ y: 0 }}
               exit={{ y: 320 }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+              transition={{ type: 'spring', stiffness: 330, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="glass-card-strong w-full rounded-b-none rounded-t-3xl p-5 space-y-4"
+              style={{
+                paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))',
+              }}
+              className="glass-card-strong w-full rounded-b-none rounded-t-3xl p-5 space-y-4 max-h-[82vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold">
-                  {isAr ? 'تسجيل سريع من الموبايل' : 'Quick Mobile Log'}
+                  {isAr ? 'كل الأقسام والإجراءات السريعة' : 'All Modules & Quick Actions'}
                 </h3>
-                <button onClick={() => setSheetOpen(false)} className="p-1.5 rounded-full bg-[var(--surface-subtle)]">
-                  <X className="w-4 h-4" />
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(false)}
+                  aria-label={isAr ? 'إغلاق' : 'Close menu'}
+                  className="w-9 h-9 rounded-full bg-[var(--surface-subtle)] flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" strokeWidth={1.9} />
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
+              {/* Quick Actions Strip */}
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenFocusMode();
+                    setMoreOpen(false);
+                  }}
+                  className="min-h-[56px] p-2.5 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-300 flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer"
+                >
+                  <Timer className="w-4 h-4" strokeWidth={1.9} />
+                  <span>{isAr ? 'بومودورو' : 'Pomodoro'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onOpenNotifications();
+                    setMoreOpen(false);
+                  }}
+                  className="min-h-[56px] p-2.5 rounded-xl bg-amber-500/12 border border-amber-500/25 text-amber-300 flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" strokeWidth={1.9} />
+                  <span>
+                    {isAr ? 'التنبيهات' : 'Alerts'}
+                    {unreadNotifications > 0 ? ` (${unreadNotifications})` : ''}
+                  </span>
+                </button>
+
                 {modules.hydrationSleep && (
                   <button
-                    onClick={() => { onQuickWater(); setSheetOpen(false); }}
-                    className="p-3 rounded-2xl bg-sky-500/15 text-sky-700 dark:text-sky-300 flex flex-col items-center gap-1 text-xs font-bold active:scale-95 transition"
+                    type="button"
+                    onClick={() => {
+                      onQuickWater();
+                      setMoreOpen(false);
+                    }}
+                    className="min-h-[56px] p-2.5 rounded-xl bg-sky-500/12 border border-sky-500/25 text-sky-300 flex flex-col items-center justify-center gap-1 text-xs font-semibold cursor-pointer"
                   >
-                    <Droplets className="w-5 h-5" />
-                    +{vault.settings.waterCupMl}ml
-                  </button>
-                )}
-                {modules.quran && (
-                  <button
-                    onClick={() => { onQuickQuran(); setSheetOpen(false); }}
-                    className="p-3 rounded-2xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex flex-col items-center gap-1 text-xs font-bold active:scale-95 transition"
-                  >
-                    <BookOpen className="w-5 h-5" />
-                    {isAr ? '+1 صفحة' : '+1 Page'}
-                  </button>
-                )}
-                {modules.notes && (
-                  <button
-                    onClick={() => { onOpenNote(); setSheetOpen(false); }}
-                    className="p-3 rounded-2xl bg-amber-500/18 text-amber-800 dark:text-amber-300 flex flex-col items-center gap-1 text-xs font-bold active:scale-95 transition"
-                  >
-                    <StickyNote className="w-5 h-5" />
-                    {isAr ? 'ملاحظة' : 'Note'}
+                    <Droplets className="w-4 h-4" strokeWidth={1.9} />
+                    <span>+{vault.settings.waterCupMl}ml</span>
                   </button>
                 )}
               </div>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!taskText.trim()) return;
-                  onQuickTask(taskText.trim());
-                  setTaskText('');
-                  setSheetOpen(false);
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  className="glass-input flex-1 px-3 py-2.5 text-sm"
-                  placeholder={isAr ? 'أضف مهمة سريعة...' : 'Quick add a task...'}
-                  value={taskText}
-                  onChange={(e) => setTaskText(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2.5 rounded-2xl text-white text-xs font-bold flex items-center gap-1"
-                  style={{ background: 'var(--accent)' }}
-                >
-                  <CheckSquare className="w-4 h-4" />
-                  {isAr ? 'أضف' : 'Add'}
-                </button>
-              </form>
+              {/* Remaining Modules Grid */}
+              <div className="grid grid-cols-2 gap-2">
+                {moreDestinations
+                  .filter((d) => d.enabled)
+                  .map(({ id, icon: Icon, label }) => {
+                    const active = activeTab === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          onSelect(id);
+                          setMoreOpen(false);
+                        }}
+                        className={`min-h-[52px] px-3.5 py-2.5 rounded-xl border text-start flex items-center gap-2.5 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)]'
+                            : 'bg-[var(--surface-subtle)] border-[var(--glass-border)] hover:bg-[var(--surface-hover)]'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" strokeWidth={1.9} />
+                        <span className="leading-snug">{label}</span>
+                      </button>
+                    );
+                  })}
+              </div>
             </motion.div>
           </motion.div>
         )}

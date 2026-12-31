@@ -84,10 +84,17 @@ function createMainWindow(): BrowserWindow {
     win.focus();
   });
 
-  // Prevent unintended navigation away from app bundle
+  // Prevent unintended navigation away from app bundle; validate external URLs strictly
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://') || url.startsWith('http://')) {
-      shell.openExternal(url);
+    try {
+      if (!url.includes('\0')) {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          shell.openExternal(parsed.toString());
+        }
+      }
+    } catch {
+      // Reject malformed URLs
     }
     return { action: 'deny' };
   });
@@ -385,7 +392,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('auth:setup', (_e, payload) => {
     security.setup(String(payload.password ?? ''), payload.pin ? String(payload.pin) : undefined);
-    const vault = store.initializeNewVault(String(payload.name ?? 'Friend'), {
+    const vault = store.initializeNewVault(String(payload.name ?? '').trim(), {
       city: String(payload.city ?? 'Cairo'),
       country: String(payload.country ?? 'Egypt'),
       lat: Number(payload.lat ?? 30.0444),

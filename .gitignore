@@ -11,3 +11,5 @@ Thumbs.db
 *.daylight-backup
 backups/
 vault/
+test-results/
+playwright-report/

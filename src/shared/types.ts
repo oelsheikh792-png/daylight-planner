@@ -7,6 +7,8 @@ export type WallpaperPreset =
   | 'autumn'
   | 'winter'
   | 'ramadan'
+  | 'eid-fitr'
+  | 'eid-adha'
   | 'eid'
   | 'christmas';
 export type ResolvedSeason =
@@ -15,9 +17,12 @@ export type ResolvedSeason =
   | 'autumn'
   | 'winter'
   | 'ramadan'
+  | 'eid-fitr'
+  | 'eid-adha'
   | 'eid'
   | 'christmas';
 export type AnimationLevel = 'full' | 'subtle' | 'off';
+export type WaterUnit = 'ml' | 'L' | 'cups' | 'oz';
 
 export type NavTab =
   | 'today'
@@ -64,6 +69,12 @@ export interface WeatherData {
   source: 'open-meteo' | 'cached';
 }
 
+export interface FootballMatchStat {
+  label: string;
+  home: string;
+  away: string;
+}
+
 export interface FootballMatch {
   id: string;
   leagueSlug: string;
@@ -81,6 +92,11 @@ export interface FootballMatch {
   status: 'scheduled' | 'live' | 'finished' | 'postponed';
   statusText: string;
   venue?: string;
+  referee?: string;
+  broadcastChannels?: string[];
+  commentator?: string;
+  stats?: FootballMatchStat[];
+  provider?: 'espn' | 'thesportsdb';
   isBigMatch: boolean;
 }
 
@@ -111,11 +127,14 @@ export interface HabitItem {
   color: 'coral' | 'amber' | 'mint' | 'sky' | 'lavender' | 'slate';
   targetDaysPerWeek: number;
   history: Record<string, boolean>; // YYYY-MM-DD -> done
+  createdAt?: number;
 }
 
 export interface SleepEntry {
   hours: number;
   quality: 1 | 2 | 3 | 4 | 5;
+  bedtime?: string; // HH:MM (24h)
+  wakeTime?: string; // HH:MM (24h)
   note?: string;
 }
 
@@ -189,7 +208,7 @@ export interface CourseSlot {
   dayOfWeek: number; // 0=Sun..6=Sat
   start: string; // HH:MM
   end: string; // HH:MM
-  type: 'lecture' | 'lab' | 'tutorial' | 'online';
+  type: 'lecture' | 'lab' | 'tutorial' | 'section' | 'online';
   room?: string;
 }
 
@@ -216,7 +235,23 @@ export interface CourseItem {
   assignments: CourseAssignment[];
 }
 
-export type ExamType = 'quiz' | 'midterm' | 'final' | 'practical' | 'project';
+export type ExamType =
+  | 'quiz'
+  | 'midterm'
+  | 'final'
+  | 'practical'
+  | 'oral'
+  | 'project'
+  | 'assignment';
+
+export type ExamReminderPreset = '7d' | '3d' | '1d' | '2h' | 'custom';
+
+export interface ExamReminderRule {
+  id: string;
+  preset: ExamReminderPreset;
+  minutesBefore: number;
+  enabled: boolean;
+}
 
 export interface ExamTopic {
   id: string;
@@ -234,11 +269,59 @@ export interface ExamItem {
   endTime: string; // HH:MM
   room: string;
   seat?: string;
+  instructor?: string;
   topics: ExamTopic[];
   completed: boolean;
   notes?: string;
   studyMinutes?: number;
   confidence?: 1 | 2 | 3;
+  reminders?: ExamReminderRule[];
+}
+
+export interface AcademicAssignment {
+  id: string;
+  courseId: string;
+  title: string;
+  dueDate: string; // YYYY-MM-DD
+  dueTime?: string; // Optional HH:MM
+  priority: 'low' | 'medium' | 'high';
+  status: 'todo' | 'in-progress' | 'done';
+  location?: string;
+  instructor?: string;
+  notes?: string;
+  docId?: string;
+  createdAt: number;
+}
+
+export interface StudySessionPlan {
+  id: string;
+  subject: string;
+  courseId?: string;
+  examId?: string;
+  date: string; // YYYY-MM-DD
+  startTime?: string; // Optional HH:MM
+  durationMin: number;
+  completed: boolean;
+  notes?: string;
+}
+
+export type AcademicDocCategory =
+  | 'exam-schedule'
+  | 'lecture-schedule'
+  | 'section-schedule'
+  | 'announcement'
+  | 'assignment'
+  | 'notes';
+
+export interface AcademicDocMeta {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  category: AcademicDocCategory;
+  courseId?: string;
+  extractedText?: string;
+  uploadedAt: number;
 }
 
 export type HifzStage = 'sabaq' | 'sabqi' | 'manzil';
@@ -259,12 +342,23 @@ export interface HifzItem {
   notes?: string;
 }
 
+export interface QuranBookmark {
+  id: string;
+  surahNumber: number;
+  ayahNumber: number;
+  note?: string;
+  createdAt: number;
+}
+
 export interface QuranState {
   currentPage: number; // 1..604
   dailyPageGoal: number;
   khatmahCount: number;
   wirdLogs: Record<string, number>; // YYYY-MM-DD -> pages read
   hifzItems: HifzItem[];
+  bookmarks?: QuranBookmark[];
+  lastReadSurah?: number;
+  lastReadAyah?: number;
   lastReviewDate?: string;
 }
 
@@ -295,6 +389,7 @@ export interface TimeBlock {
 export interface CalendarEvent {
   id: string;
   date: string; // YYYY-MM-DD
+  allDay?: boolean;
   startTime?: string;
   endTime?: string;
   title: string;
@@ -315,6 +410,41 @@ export interface UserProfile {
   weekStartsOn: 0 | 1 | 6; // 0=Sun, 1=Mon, 6=Sat
 }
 
+export type NotificationCategory =
+  | 'exam'
+  | 'lecture'
+  | 'study'
+  | 'assignment'
+  | 'prayer'
+  | 'quran'
+  | 'azkar'
+  | 'gym'
+  | 'football'
+  | 'task';
+
+export type NotificationSoundPreset = 'gentle' | 'bell' | 'chime' | 'mute';
+
+export interface DhikrReminderPrefs {
+  enabled: boolean;
+  intervalMinutes: number; // 60, 120, 180, 240, or custom
+  includeQuranVerses: boolean;
+  includeAzkar: boolean;
+}
+
+export interface AppNotificationItem {
+  id: string;
+  dedupeKey: string;
+  category: NotificationCategory;
+  priority: 'high' | 'normal' | 'low';
+  title: string;
+  body: string;
+  createdAt: number;
+  read: boolean;
+  dismissed: boolean;
+  snoozedUntil?: number;
+  actionTab?: NavTab;
+}
+
 export interface NotificationPrefs {
   prayers: boolean;
   supplements: boolean;
@@ -325,12 +455,21 @@ export interface NotificationPrefs {
   matches: boolean;
   gym: boolean;
   leadMinutes: number;
+  // Unified Smart Notification Center prefs
+  quietHoursEnabled?: boolean;
+  quietStart?: string; // HH:MM
+  quietEnd?: string; // HH:MM
+  soundPreset?: NotificationSoundPreset;
+  browserPushEnabled?: boolean;
+  categories?: Partial<Record<NotificationCategory, boolean>>;
+  dhikr?: DhikrReminderPrefs;
 }
 
 export interface FootballPrefs {
   enabledLeagues: string[];
   favoriteTeams: string[];
   bigMatchesOnlyOnHome: boolean;
+  matchReminders?: string[]; // Match IDs subscribed for kickoff reminder
 }
 
 export interface CustomOccasion {
@@ -363,6 +502,8 @@ export interface LocalProfileMeta {
   city: string;
   createdAt: number;
   lastActiveAt: number;
+  isDemo?: boolean;
+  encrypted?: boolean;
 }
 
 export interface AppSettings {
@@ -371,6 +512,7 @@ export interface AppSettings {
   language: Language;
   animationLevel: AnimationLevel;
   showHijriDate: boolean;
+  hijriOffsetDays?: number; // -2..+2 configurable adjustment
   conflictReminders?: boolean;
   keepRunningInTray: boolean;
   launchAtStartup: boolean;
@@ -382,11 +524,13 @@ export interface AppSettings {
   football: FootballPrefs;
   waterGoalMl: number;
   waterCupMl: number;
+  waterUnit?: WaterUnit;
   sleepGoalHours: number;
 }
 
 export interface VaultData {
   schemaVersion: number;
+  isDemo?: boolean;
   profile: UserProfile;
   settings: AppSettings;
   tasks: TaskItem[];
@@ -399,7 +543,14 @@ export interface VaultData {
   workoutSessions: WorkoutSession[];
   courses: CourseItem[];
   exams: ExamItem[];
+  assignments?: AcademicAssignment[];
+  studySessions?: StudySessionPlan[];
+  academicDocs?: AcademicDocMeta[];
   quran: QuranState;
+  azkarLogs?: Record<string, Record<string, number>>; // YYYY-MM-DD -> { [zikrId]: count }
+  tasbeehTotal?: number;
+  notificationHistory?: AppNotificationItem[];
+  pomodoroLogs?: Record<string, number>; // YYYY-MM-DD -> focus minutes completed
   notes: NoteItem[];
   journal: Record<string, string>;
   timeBlocks: TimeBlock[];
@@ -457,6 +608,6 @@ export interface SurahReaderData {
   surahNumber: number;
   nameAr: string;
   nameEn: string;
-  ayahs: { numberInSurah: number; arabic: string; english: string }[];
-  source: 'alquran-cloud' | 'cached';
+  ayahs: { numberInSurah: number; arabic: string; english: string; juz?: number; hizbQuarter?: number; page?: number }[];
+  source: 'alquran-cloud' | 'cached' | 'offline-verified';
 }

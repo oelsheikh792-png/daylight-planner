@@ -1,5 +1,5 @@
-// Local-first multi-profile browser & mobile PWA adapter with optional Supabase Cloud Sync.
-// In the Windows Electron desktop app, window.daylight is provided by preload.ts with local AES-256-GCM encryption.
+// Local-first multi-profile browser & mobile PWA adapter with isolated Demo Mode,
+// optional Web Crypto passphrase encryption, and optional Supabase Cloud Sync.
 import type { DaylightAPI } from '../main/preload';
 import type {
   AuthStatus,
@@ -13,13 +13,22 @@ import type {
   VaultData,
   WeatherData,
 } from '../shared/types';
-import { createDefaultVault, todayKey, uid } from '../shared/defaults';
+import { createCleanWeeklySplits, createDefaultVault, createDemoVault, todayKey, uid } from '../shared/defaults';
 import { CITY_PRESETS, DEFAULT_MODULES, LEAGUE_CATALOG } from '../shared/themes';
+import { OFFLINE_VERIFIED_SURAHS } from '../shared/azkar';
 import { supabase } from './supabaseClient';
+import {
+  cacheSurahInIdb,
+  clearAllIdbData,
+  decryptJsonWebCrypto,
+  encryptJsonWebCrypto,
+  readCachedSurahFromIdb,
+  type WebEncryptedEnvelope,
+} from './utils/idbStorage';
 
 const CACHE_PREFIX = 'daylight_cloud_cache_';
 
-// Legacy single-guest keys (preserved & auto-migrated into multi-profile store)
+// Legacy single-guest keys (preserved & auto-migrated once into multi-profile store)
 const LEGACY_GUEST_ACTIVE_KEY = 'daylight_guest_active_v1';
 const LEGACY_GUEST_VAULT_KEY = 'daylight_guest_vault_v1';
 const LEGACY_GUEST_SNAPS_KEY = 'daylight_guest_snaps_v1';
@@ -29,7 +38,12 @@ const LEGACY_DEMO_VAULT_V3 = 'daylight_web_demo_vault_v3';
 const PROFILES_INDEX_KEY = 'daylight_profiles_index_v1';
 const ACTIVE_PROFILE_KEY = 'daylight_active_profile_v1';
 const PROFILE_VAULT_PREFIX = 'daylight_profile_vault_';
+const PROFILE_ENC_PREFIX = 'daylight_profile_enc_';
 const PROFILE_SNAPS_PREFIX = 'daylight_profile_snaps_';
+
+// Isolated Demo Mode keys (never mixed with real profiles!)
+const DEMO_ACTIVE_KEY = 'daylight_demo_mode_active_v1';
+const DEMO_VAULT_KEY = 'daylight_demo_mode_vault_v1';
 
 const PROFILE_COLORS = [
   '#10b981',
@@ -39,6 +53,9 @@ const PROFILE_COLORS = [
   '#38bdf8',
   '#fb7185',
 ];
+
+// In-memory unlocked cache for WebCrypto-protected browser profiles (cleared on lock/reload)
+const unlockedEncryptedCache = new Map<string, { passphrase: string; vault: VaultData }>();
 
 interface LocalSnap {
   meta: SnapshotMeta;
@@ -51,6 +68,7 @@ export function normalizeVaultData(raw: Partial<VaultData> | null | undefined, f
   return {
     ...base,
     ...raw,
+    isDemo: Boolean(raw.isDemo),
     profile: {
       ...base.profile,
       ...(raw.profile ?? {}),
@@ -59,27 +77,66 @@ export function normalizeVaultData(raw: Partial<VaultData> | null | undefined, f
     settings: {
       ...base.settings,
       ...(raw.settings ?? {}),
+      hijriOffsetDays: typeof raw.settings?.hijriOffsetDays === 'number' ? raw.settings.hijriOffsetDays : 0,
       conflictReminders: raw.settings?.conflictReminders ?? true,
+      waterUnit: raw.settings?.waterUnit ?? 'ml',
       modules: { ...DEFAULT_MODULES, ...(raw.settings?.modules ?? {}) },
-      notifications: { ...base.settings.notifications, ...(raw.settings?.notifications ?? {}) },
-      football: { ...base.settings.football, ...(raw.settings?.football ?? {}) },
+      notifications: {
+        ...base.settings.notifications,
+        ...(raw.settings?.notifications ?? {}),
+        categories: {
+          ...base.settings.notifications.categories,
+          ...(raw.settings?.notifications?.categories ?? {}),
+        },
+        dhikr: {
+          enabled: raw.settings?.notifications?.dhikr?.enabled ?? false,
+          intervalMinutes: raw.settings?.notifications?.dhikr?.intervalMinutes ?? 120,
+          includeQuranVerses: raw.settings?.notifications?.dhikr?.includeQuranVerses ?? true,
+          includeAzkar: raw.settings?.notifications?.dhikr?.includeAzkar ?? true,
+        },
+      },
+      football: {
+        ...base.settings.football,
+        ...(raw.settings?.football ?? {}),
+        matchReminders: Array.isArray(raw.settings?.football?.matchReminders)
+          ? raw.settings.football.matchReminders
+          : [],
+      },
     },
     quran: {
       ...base.quran,
       ...(raw.quran ?? {}),
       wirdLogs: raw.quran?.wirdLogs ?? {},
-      hifzItems: Array.isArray(raw.quran?.hifzItems) ? raw.quran.hifzItems : base.quran.hifzItems,
+      hifzItems: Array.isArray(raw.quran?.hifzItems) ? raw.quran.hifzItems : [],
+      bookmarks: Array.isArray(raw.quran?.bookmarks) ? raw.quran.bookmarks : [],
+      lastReadSurah: raw.quran?.lastReadSurah ?? 1,
+      lastReadAyah: raw.quran?.lastReadAyah ?? 1,
     },
-    tasks: Array.isArray(raw.tasks) ? raw.tasks : base.tasks,
-    habits: Array.isArray(raw.habits) ? raw.habits : base.habits,
-    supplements: Array.isArray(raw.supplements) ? raw.supplements : base.supplements,
-    workoutSplits: Array.isArray(raw.workoutSplits) ? raw.workoutSplits : base.workoutSplits,
+    tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
+    habits: Array.isArray(raw.habits) ? raw.habits : [],
+    supplements: Array.isArray(raw.supplements) ? raw.supplements : [],
+    workoutSplits:
+      Array.isArray(raw.workoutSplits) && raw.workoutSplits.length > 0
+        ? raw.workoutSplits
+        : createCleanWeeklySplits(),
     workoutSessions: Array.isArray(raw.workoutSessions) ? raw.workoutSessions : [],
     courses: Array.isArray(raw.courses) ? raw.courses : [],
     exams: Array.isArray(raw.exams) ? raw.exams : [],
-    notes: Array.isArray(raw.notes) ? raw.notes : base.notes,
+    assignments: Array.isArray(raw.assignments) ? raw.assignments : [],
+    studySessions: Array.isArray(raw.studySessions) ? raw.studySessions : [],
+    academicDocs: Array.isArray(raw.academicDocs) ? raw.academicDocs : [],
+    azkarLogs: raw.azkarLogs ?? {},
+    tasbeehTotal: typeof raw.tasbeehTotal === 'number' ? raw.tasbeehTotal : 0,
+    notificationHistory: Array.isArray(raw.notificationHistory) ? raw.notificationHistory : [],
+    pomodoroLogs: raw.pomodoroLogs ?? {},
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
     timeBlocks: Array.isArray(raw.timeBlocks) ? raw.timeBlocks : [],
-    calendarEvents: Array.isArray(raw.calendarEvents) ? raw.calendarEvents : [],
+    calendarEvents: Array.isArray(raw.calendarEvents)
+      ? raw.calendarEvents.map((ev) => ({
+          ...ev,
+          allDay: ev.allDay ?? !ev.startTime,
+        }))
+      : [],
     customTrackers: Array.isArray(raw.customTrackers) ? raw.customTrackers : [],
     waterLogs: raw.waterLogs ?? {},
     sleepLogs: raw.sleepLogs ?? {},
@@ -103,14 +160,10 @@ function writeProfilesIndex(list: LocalProfileMeta[]): void {
   try {
     localStorage.setItem(PROFILES_INDEX_KEY, JSON.stringify(list));
   } catch {
-    /* ignore quota errors */
+    /* ignore */
   }
 }
 
-/**
- * Seamlessly migrates any previously saved single-profile guest/demo vault into the
- * multi-profile registry so existing users lose zero data when upgrading.
- */
 function ensureMigratedProfilesIndex(): LocalProfileMeta[] {
   const existing = readProfilesIndexRaw();
   if (existing !== null) return existing;
@@ -145,11 +198,53 @@ function ensureMigratedProfilesIndex(): LocalProfileMeta[] {
       return [meta];
     }
   } catch {
-    /* ignore malformed legacy storage */
+    /* ignore */
   }
 
   writeProfilesIndex([]);
   return [];
+}
+
+export function isDemoModeActive(): boolean {
+  try {
+    return localStorage.getItem(DEMO_ACTIVE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function enterDemoWorkspace(): Promise<VaultData> {
+  setActiveLocalProfileId(null);
+  try {
+    localStorage.setItem(DEMO_ACTIVE_KEY, '1');
+    const existing = localStorage.getItem(DEMO_VAULT_KEY);
+    if (existing) {
+      return normalizeVaultData({ ...JSON.parse(existing), isDemo: true }, 'Demo Workspace');
+    }
+    const freshDemo = createDemoVault(CITY_PRESETS[0]);
+    localStorage.setItem(DEMO_VAULT_KEY, JSON.stringify(freshDemo));
+    return freshDemo;
+  } catch {
+    return createDemoVault(CITY_PRESETS[0]);
+  }
+}
+
+export function exitDemoWorkspace(): void {
+  try {
+    localStorage.removeItem(DEMO_ACTIVE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function resetDemoWorkspace(): VaultData {
+  const fresh = createDemoVault(CITY_PRESETS[0]);
+  try {
+    localStorage.setItem(DEMO_VAULT_KEY, JSON.stringify(fresh));
+  } catch {
+    /* ignore */
+  }
+  return fresh;
 }
 
 export function listLocalProfiles(): LocalProfileMeta[] {
@@ -157,10 +252,17 @@ export function listLocalProfiles(): LocalProfileMeta[] {
 }
 
 export function getActiveLocalProfileId(): string | null {
+  if (isDemoModeActive()) return null;
   const list = ensureMigratedProfilesIndex();
   try {
     const id = localStorage.getItem(ACTIVE_PROFILE_KEY);
-    if (id && list.some((p) => p.id === id)) return id;
+    if (id && list.some((p) => p.id === id)) {
+      const meta = list.find((p) => p.id === id);
+      if (meta?.encrypted && !unlockedEncryptedCache.has(id)) {
+        return null; // Encrypted profile requires passphrase unlock on reload!
+      }
+      return id;
+    }
   } catch {
     /* ignore */
   }
@@ -170,6 +272,7 @@ export function getActiveLocalProfileId(): string | null {
 function setActiveLocalProfileId(id: string | null): void {
   try {
     if (id) {
+      localStorage.removeItem(DEMO_ACTIVE_KEY);
       localStorage.setItem(ACTIVE_PROFILE_KEY, id);
     } else {
       localStorage.removeItem(ACTIVE_PROFILE_KEY);
@@ -180,8 +283,14 @@ function setActiveLocalProfileId(id: string | null): void {
 }
 
 function readProfileVault(profileId: string): VaultData {
+  const mem = unlockedEncryptedCache.get(profileId);
+  if (mem) return mem.vault;
+
   const list = ensureMigratedProfilesIndex();
   const meta = list.find((p) => p.id === profileId);
+  if (meta?.encrypted) {
+    throw new Error('Profile is encrypted at rest. Enter your passphrase to unlock it.');
+  }
   try {
     const raw = localStorage.getItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
     if (raw) {
@@ -190,7 +299,7 @@ function readProfileVault(profileId: string): VaultData {
   } catch {
     /* ignore */
   }
-  const fresh = createDefaultVault(meta?.name ?? '', CITY_PRESETS[1]);
+  const fresh = createDefaultVault(meta?.name ?? '', CITY_PRESETS[0]);
   try {
     localStorage.setItem(`${PROFILE_VAULT_PREFIX}${profileId}`, JSON.stringify(fresh));
   } catch {
@@ -200,15 +309,33 @@ function readProfileVault(profileId: string): VaultData {
 }
 
 function writeProfileVault(profileId: string, v: VaultData): VaultData {
-  const next: VaultData = { ...v, updatedAt: Date.now() };
-  try {
-    localStorage.setItem(`${PROFILE_VAULT_PREFIX}${profileId}`, JSON.stringify(next));
-    // Keep legacy key mirrored for backward compatibility if needed
-    localStorage.setItem(LEGACY_GUEST_VAULT_KEY, JSON.stringify(next));
-  } catch {
-    /* ignore */
-  }
+  const next: VaultData = { ...v, isDemo: false, updatedAt: Date.now() };
   const list = ensureMigratedProfilesIndex();
+  const meta = list.find((p) => p.id === profileId);
+
+  if (meta?.encrypted) {
+    const mem = unlockedEncryptedCache.get(profileId);
+    if (mem) {
+      unlockedEncryptedCache.set(profileId, { passphrase: mem.passphrase, vault: next });
+      encryptJsonWebCrypto(next, mem.passphrase)
+        .then((env) => {
+          try {
+            localStorage.setItem(`${PROFILE_ENC_PREFIX}${profileId}`, JSON.stringify(env));
+            localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
+          } catch {
+            /* ignore */
+          }
+        })
+        .catch(() => {});
+    }
+  } else {
+    try {
+      localStorage.setItem(`${PROFILE_VAULT_PREFIX}${profileId}`, JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
+  }
+
   const updatedList = list.map((p) =>
     p.id === profileId
       ? {
@@ -221,6 +348,38 @@ function writeProfileVault(profileId: string, v: VaultData): VaultData {
   );
   writeProfilesIndex(updatedList);
   return next;
+}
+
+export async function enableWebCryptoOnActiveProfile(passphrase: string): Promise<void> {
+  const profileId = getActiveLocalProfileId();
+  if (!profileId) throw new Error('Switch to a local profile first.');
+  const current = readProfileVault(profileId);
+  const env = await encryptJsonWebCrypto(current, passphrase);
+  localStorage.setItem(`${PROFILE_ENC_PREFIX}${profileId}`, JSON.stringify(env));
+  localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
+  unlockedEncryptedCache.set(profileId, { passphrase, vault: current });
+  const list = ensureMigratedProfilesIndex().map((p) =>
+    p.id === profileId ? { ...p, encrypted: true } : p
+  );
+  writeProfilesIndex(list);
+}
+
+export async function unlockEncryptedLocalProfile(
+  profileId: string,
+  passphrase: string
+): Promise<VaultData> {
+  const raw = localStorage.getItem(`${PROFILE_ENC_PREFIX}${profileId}`);
+  if (!raw) throw new Error('Encrypted vault data not found.');
+  const env = JSON.parse(raw) as WebEncryptedEnvelope;
+  const decrypted = await decryptJsonWebCrypto<VaultData>(env, passphrase);
+  const normalized = normalizeVaultData(decrypted);
+  unlockedEncryptedCache.set(profileId, { passphrase, vault: normalized });
+  setActiveLocalProfileId(profileId);
+  const list = ensureMigratedProfilesIndex();
+  writeProfilesIndex(
+    list.map((p) => (p.id === profileId ? { ...p, lastActiveAt: Date.now() } : p))
+  );
+  return normalized;
 }
 
 function readProfileSnaps(profileId: string): LocalSnap[] {
@@ -260,18 +419,20 @@ function saveProfileSnap(
 
 export async function createAndEnterLocalProfile(
   displayName: string,
-  cityIdx = 1,
+  cityIdx = 0,
   importedVault?: VaultData
 ): Promise<VaultData> {
+  exitDemoWorkspace();
   const list = ensureMigratedProfilesIndex();
   const id = uid('prf');
   const now = Date.now();
-  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
+  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[0];
   const cleanName = displayName.trim();
   const vault = importedVault
     ? normalizeVaultData(
         {
           ...importedVault,
+          isDemo: false,
           profile: {
             ...importedVault.profile,
             name: cleanName || importedVault.profile?.name?.trim() || '',
@@ -288,6 +449,8 @@ export async function createAndEnterLocalProfile(
     city: vault.profile.city,
     createdAt: now,
     lastActiveAt: now,
+    isDemo: false,
+    encrypted: false,
   };
 
   writeProfilesIndex([meta, ...list]);
@@ -296,16 +459,25 @@ export async function createAndEnterLocalProfile(
   } catch {
     /* ignore */
   }
-  saveProfileSnap(id, importedVault ? 'Imported Backup' : 'Initial Profile Setup', importedVault ? 'pre-import' : 'setup', vault);
+  saveProfileSnap(
+    id,
+    importedVault ? 'Imported Backup' : 'Clean Profile Created',
+    importedVault ? 'pre-import' : 'setup',
+    vault
+  );
   setActiveLocalProfileId(id);
   return vault;
 }
 
 export async function selectLocalProfile(profileId: string): Promise<VaultData> {
+  exitDemoWorkspace();
   const list = ensureMigratedProfilesIndex();
   const found = list.find((p) => p.id === profileId);
   if (!found) {
     throw new Error('Profile not found on this device.');
+  }
+  if (found.encrypted && !unlockedEncryptedCache.has(profileId)) {
+    throw new Error('ENCRYPTED_PROFILE_REQUIRES_PASSPHRASE');
   }
   setActiveLocalProfileId(profileId);
   const v = readProfileVault(profileId);
@@ -316,22 +488,60 @@ export async function selectLocalProfile(profileId: string): Promise<VaultData> 
 }
 
 export function deleteLocalProfile(profileId: string): LocalProfileMeta[] {
+  unlockedEncryptedCache.delete(profileId);
   const list = ensureMigratedProfilesIndex().filter((p) => p.id !== profileId);
   writeProfilesIndex(list);
   try {
     localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
+    localStorage.removeItem(`${PROFILE_ENC_PREFIX}${profileId}`);
     localStorage.removeItem(`${PROFILE_SNAPS_PREFIX}${profileId}`);
   } catch {
     /* ignore */
   }
-  if (getActiveLocalProfileId() === profileId) {
-    setActiveLocalProfileId(list[0]?.id ?? null);
+  if (localStorage.getItem(ACTIVE_PROFILE_KEY) === profileId) {
+    const nextPlain = list.find((p) => !p.encrypted);
+    setActiveLocalProfileId(nextPlain?.id ?? null);
   }
   return list;
 }
 
+export async function wipeAllLocalBrowserData(): Promise<void> {
+  unlockedEncryptedCache.clear();
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith('daylight_') || k.startsWith('sb-'))) {
+        keysToRemove.push(k);
+      }
+    }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+  await clearAllIdbData();
+}
+
+export async function deleteCloudAccountAndData(): Promise<void> {
+  const { error } = await supabase.rpc('delete_own_account');
+  if (error) throw error;
+  await supabase.auth.signOut().catch(() => {});
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith(CACHE_PREFIX) || k.startsWith('sb-'))) {
+        keys.push(k);
+      }
+    }
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function enterGuestMode(): Promise<VaultData> {
-  const existing = listLocalProfiles();
+  const existing = listLocalProfiles().filter((p) => !p.encrypted);
   if (existing.length > 0) {
     return selectLocalProfile(existing[0].id);
   }
@@ -339,16 +549,17 @@ export async function enterGuestMode(): Promise<VaultData> {
 }
 
 export function exportVaultJsonFile(vault: VaultData): string {
-  const slug = (vault.profile.name.trim() || 'local-profile')
-    .toLowerCase()
-    .replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 28) || 'profile';
+  const slug =
+    (vault.profile.name.trim() || 'local-profile')
+      .toLowerCase()
+      .replace(/[^a-z0-9\u0600-\u06FF]+/gi, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 28) || 'profile';
   const filename = `daylight-backup-${slug}-${todayKey()}.json`;
   const payload = {
     format: 'daylight-planner-backup-v1',
     exportedAt: new Date().toISOString(),
-    vault,
+    vault: { ...vault, isDemo: false },
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -371,7 +582,7 @@ export function parseBackupJson(rawText: string): VaultData {
   if (!candidate || typeof candidate !== 'object' || (!candidate.profile && !candidate.tasks && !candidate.settings)) {
     throw new Error('This file is not a valid Daylight Planner JSON backup.');
   }
-  return normalizeVaultData(candidate, candidate.profile?.name ?? '');
+  return normalizeVaultData({ ...candidate, isDemo: false }, candidate.profile?.name ?? '');
 }
 
 export async function importBackupIntoActiveVault(rawText: string): Promise<VaultData> {
@@ -410,13 +621,14 @@ function computeCounts(v: VaultData): SnapshotMeta['counts'] {
   };
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const r = await fetch(url, { signal: AbortSignal.timeout(6500) });
+async function fetchJson<T>(url: string, timeoutMs = 6500): Promise<T> {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return (await r.json()) as T;
 }
 
 export async function signInCloud(email: string, password: string): Promise<VaultData> {
+  exitDemoWorkspace();
   setActiveLocalProfileId(null);
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
@@ -431,7 +643,7 @@ export async function signUpCloud(payload: {
   cityIdx: number;
   modules: EnabledModules;
 }): Promise<{ needsEmailConfirm: boolean; vault?: VaultData }> {
-  const city = CITY_PRESETS[payload.cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
+  const city = CITY_PRESETS[payload.cityIdx] ?? CITY_PRESETS[0];
   const { data, error } = await supabase.auth.signUp({
     email: payload.email,
     password: payload.password,
@@ -448,6 +660,7 @@ export async function signUpCloud(payload: {
   if (!data.session || !data.user) {
     return { needsEmailConfirm: true };
   }
+  exitDemoWorkspace();
   setActiveLocalProfileId(null);
   const initial = createDefaultVault(payload.name.trim(), city);
   initial.settings.modules = { ...DEFAULT_MODULES, ...payload.modules };
@@ -457,7 +670,7 @@ export async function signUpCloud(payload: {
 }
 
 async function saveVaultRow(userId: string, v: VaultData): Promise<VaultData> {
-  const next: VaultData = { ...v, updatedAt: Date.now() };
+  const next: VaultData = { ...v, isDemo: false, updatedAt: Date.now() };
   cacheVault(userId, next);
   const { error } = await supabase.from('planner_vaults').upsert(
     {
@@ -491,8 +704,8 @@ async function ensureAndLoadVault(
     cacheVault(userId, loaded);
     return loaded;
   }
-  const cityIdx = Number(meta?.city_idx ?? 1);
-  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[1] ?? CITY_PRESETS[0];
+  const cityIdx = Number(meta?.city_idx ?? 0);
+  const city = CITY_PRESETS[cityIdx] ?? CITY_PRESETS[0];
   const initial = createDefaultVault(String(meta?.display_name ?? ''), city);
   if (meta?.modules) {
     initial.settings.modules = { ...DEFAULT_MODULES, ...meta.modules };
@@ -538,6 +751,84 @@ async function createCloudSnapshot(
 
 export function isCloudWebMode(): boolean {
   return typeof window !== 'undefined' && window.location.protocol.startsWith('http');
+}
+
+async function fetchEgyptianLeagueMatches(dateKey: string, favLower: string[]): Promise<FootballMatch[]> {
+  try {
+    const [dayRes, nextRes, pastRes] = await Promise.allSettled([
+      fetchJson<any>(`https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=${dateKey}&s=Soccer`, 5500),
+      fetchJson<any>('https://www.thesportsdb.com/api/v1/json/123/eventsnextleague.php?id=4829', 5500),
+      fetchJson<any>('https://www.thesportsdb.com/api/v1/json/123/eventspastleague.php?id=4829', 5500),
+    ]);
+
+    const pool: any[] = [];
+    if (dayRes.status === 'fulfilled' && Array.isArray(dayRes.value?.events)) {
+      pool.push(...dayRes.value.events.filter((e: any) => String(e.idLeague) === '4829'));
+    }
+    if (nextRes.status === 'fulfilled' && Array.isArray(nextRes.value?.events)) {
+      pool.push(...nextRes.value.events.filter((e: any) => e.dateEvent === dateKey));
+    }
+    if (pastRes.status === 'fulfilled' && Array.isArray(pastRes.value?.events)) {
+      pool.push(...pastRes.value.events.filter((e: any) => e.dateEvent === dateKey));
+    }
+
+    const seen = new Set<string>();
+    const out: FootballMatch[] = [];
+    for (const ev of pool) {
+      const id = `tsdb_${ev.idEvent}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+
+      const homeName = String(ev.strHomeTeam ?? 'TBD');
+      const awayName = String(ev.strAwayTeam ?? 'TBD');
+      const hasScore = ev.intHomeScore !== null && ev.intHomeScore !== undefined && ev.intHomeScore !== '';
+      const statusRaw = String(ev.strStatus ?? '').toLowerCase();
+      const status: FootballMatch['status'] =
+        statusRaw.includes('post') ? 'postponed' :
+        statusRaw.includes('ft') || statusRaw.includes('finished') || (hasScore && ev.dateEvent < todayKey()) ? 'finished' :
+        statusRaw.includes('live') || statusRaw.includes('1h') || statusRaw.includes('2h') ? 'live' :
+        'scheduled';
+
+      const kickoffIso = ev.strTimestamp
+        ? new Date(ev.strTimestamp.endsWith('Z') ? ev.strTimestamp : `${ev.strTimestamp}Z`).toISOString()
+        : ev.dateEvent && ev.strTime
+        ? `${ev.dateEvent}T${String(ev.strTime).slice(0, 5)}:00Z`
+        : '';
+
+      const tv = typeof ev.strTVStation === 'string' && ev.strTVStation.trim()
+        ? ev.strTVStation.split(/[,/]/).map((s: string) => s.trim()).filter(Boolean)
+        : undefined;
+
+      const isFav = favLower.some(
+        (f) => f && (homeName.toLowerCase().includes(f) || awayName.toLowerCase().includes(f))
+      );
+
+      out.push({
+        id,
+        leagueSlug: 'egy.1',
+        leagueName: 'Egyptian Premier League',
+        leagueNameAr: 'الدوري المصري الممتاز',
+        homeTeam: homeName,
+        awayTeam: awayName,
+        homeShort: homeName.slice(0, 3).toUpperCase(),
+        awayShort: awayName.slice(0, 3).toUpperCase(),
+        homeScore: hasScore ? String(ev.intHomeScore) : null,
+        awayScore: hasScore ? String(ev.intAwayScore ?? '0') : null,
+        homeLogo: ev.strHomeTeamBadge || undefined,
+        awayLogo: ev.strAwayTeamBadge || undefined,
+        kickoffIso,
+        status,
+        statusText: ev.strStatus || '',
+        venue: ev.strVenue || undefined,
+        broadcastChannels: tv && tv.length > 0 ? tv : undefined,
+        provider: 'thesportsdb',
+        isBigMatch: isFav || /ahly|zamalek|pyramids/i.test(`${homeName} ${awayName}`),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 export function installWebDemoAdapterIfNeeded(): void {
@@ -600,6 +891,9 @@ export function installWebDemoAdapterIfNeeded(): void {
   const api: DaylightAPI = {
     auth: {
       status: async () => {
+        if (isDemoModeActive()) {
+          return makeAuthStatus(true);
+        }
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) {
           return makeAuthStatus(true);
@@ -616,8 +910,15 @@ export function installWebDemoAdapterIfNeeded(): void {
       unlockPassword: async () => { throw new Error('Use Start Planning.'); },
       unlockPin: async () => { throw new Error('Use Start Planning.'); },
       lock: async () => {
+        if (isDemoModeActive()) {
+          exitDemoWorkspace();
+          const s = makeAuthStatus(false);
+          lockListeners.forEach((cb) => cb(s));
+          return s;
+        }
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) {
+          unlockedEncryptedCache.delete(localProfileId);
           setActiveLocalProfileId(null);
           const s = makeAuthStatus(false);
           lockListeners.forEach((cb) => cb(s));
@@ -634,8 +935,8 @@ export function installWebDemoAdapterIfNeeded(): void {
         return s;
       },
       changePassword: async (_cur, next) => {
-        if (getActiveLocalProfileId()) {
-          throw new Error('Local profiles do not use a password. Connect Cloud Sync to use an account password.');
+        if (isDemoModeActive() || getActiveLocalProfileId()) {
+          throw new Error('Local profiles do not use a cloud account password.');
         }
         const { error } = await supabase.auth.updateUser({ password: next });
         if (error) throw error;
@@ -645,6 +946,9 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     vault: {
       get: async () => {
+        if (isDemoModeActive()) {
+          return enterDemoWorkspace();
+        }
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) return readProfileVault(localProfileId);
         const { data } = await supabase.auth.getSession();
@@ -656,6 +960,15 @@ export function installWebDemoAdapterIfNeeded(): void {
         return v;
       },
       save: async (v) => {
+        if (isDemoModeActive()) {
+          const demoNext: VaultData = { ...v, isDemo: true, updatedAt: Date.now() };
+          try {
+            localStorage.setItem(DEMO_VAULT_KEY, JSON.stringify(demoNext));
+          } catch {
+            /* ignore */
+          }
+          return demoNext;
+        }
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) return writeProfileVault(localProfileId, v);
         const uidVal = await requireUserId();
@@ -668,6 +981,7 @@ export function installWebDemoAdapterIfNeeded(): void {
     },
     snapshots: {
       list: async () => {
+        if (isDemoModeActive()) return [];
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) return readProfileSnaps(localProfileId).map((s) => s.meta);
         const uidVal = await requireUserId();
@@ -689,6 +1003,9 @@ export function installWebDemoAdapterIfNeeded(): void {
         }));
       },
       create: async (label) => {
+        if (isDemoModeActive()) {
+          throw new Error('Switch to a personal profile to save restore points.');
+        }
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) return saveProfileSnap(localProfileId, label, 'manual', readProfileVault(localProfileId));
         const uidVal = await requireUserId();
@@ -734,14 +1051,19 @@ export function installWebDemoAdapterIfNeeded(): void {
         return api.snapshots.list();
       },
       exportEncrypted: async () => {
-        alert('Use "Export JSON Backup" on web & mobile, or open the Windows desktop app for AES-256-GCM .daylight-backup files.');
+        alert('Use "Export Encrypted Web Backup" or "Export JSON Backup" in Settings.');
         return { canceled: true };
       },
       importEncrypted: async () => {
-        alert('Encrypted .daylight-backup import runs in the Windows desktop app. On web & mobile, use "Import JSON Backup".');
+        alert('Use "Import JSON Backup" in Settings.');
         return { canceled: true };
       },
       exportJson: async () => {
+        if (isDemoModeActive()) {
+          const demo = await enterDemoWorkspace();
+          const f = exportVaultJsonFile(demo);
+          return { canceled: false, filePath: f };
+        }
         const localProfileId = getActiveLocalProfileId();
         const v = localProfileId
           ? readProfileVault(localProfileId)
@@ -811,87 +1133,163 @@ export function installWebDemoAdapterIfNeeded(): void {
       },
       football: async (dateKey, enabledLeagues, favoriteTeams) => {
         const espnDate = dateKey.replace(/-/g, '');
-        const slugs = enabledLeagues.slice(0, 6);
+        const wantEgypt = enabledLeagues.includes('egy.1');
+        const espnSlugs = enabledLeagues.filter((s) => s !== 'egy.1').slice(0, 8);
         const favLower = favoriteTeams.map((t) => t.toLowerCase());
         const matches: FootballMatch[] = [];
-        const res = await Promise.allSettled(
-          slugs.map(async (slug) => {
-            const meta = LEAGUE_CATALOG.find((l) => l.slug === slug);
-            const raw = await fetchJson<any>(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard?dates=${espnDate}`);
-            return (raw.events ?? []).map((ev: any): FootballMatch => {
-              const comp = ev.competitions?.[0];
-              const competitors = comp?.competitors ?? [];
-              const home = competitors.find((c: any) => c.homeAway === 'home') ?? competitors[0];
-              const away = competitors.find((c: any) => c.homeAway === 'away') ?? competitors[1];
-              const homeName = String(home?.team?.displayName ?? 'TBD');
-              const awayName = String(away?.team?.displayName ?? 'TBD');
-              const state = String(ev.status?.type?.state ?? 'pre');
-              const status: FootballMatch['status'] = state === 'in' ? 'live' : state === 'post' ? 'finished' : 'scheduled';
-              const isFav = favLower.some((f) => f && (homeName.toLowerCase().includes(f) || awayName.toLowerCase().includes(f)));
-              return {
-                id: String(ev.id),
-                leagueSlug: slug,
-                leagueName: meta?.name ?? slug,
-                leagueNameAr: meta?.nameAr,
-                homeTeam: homeName,
-                awayTeam: awayName,
-                homeShort: String(home?.team?.abbreviation ?? homeName.slice(0, 3)),
-                awayShort: String(away?.team?.abbreviation ?? awayName.slice(0, 3)),
-                homeScore: status === 'scheduled' ? null : String(home?.score ?? '0'),
-                awayScore: status === 'scheduled' ? null : String(away?.score ?? '0'),
-                homeLogo: home?.team?.logo,
-                awayLogo: away?.team?.logo,
-                kickoffIso: String(ev.date ?? ''),
-                status,
-                statusText: String(ev.status?.type?.shortDetail ?? ''),
-                isBigMatch: isFav || slug === 'uefa.champions' || slug === 'caf.champions',
-              };
-            });
-          })
-        );
-        res.forEach((r) => { if (r.status === 'fulfilled') matches.push(...r.value); });
-        return { date: dateKey, matches, updatedAt: Date.now(), source: matches.length ? 'espn' : 'offline', errors: [] } satisfies FootballResponse;
+
+        const STAT_KEYS: [string, string][] = [
+          ['possessionPct', 'Possession %'],
+          ['totalShots', 'Shots'],
+          ['shotsOnTarget', 'On Target'],
+          ['wonCorners', 'Corners'],
+          ['foulsCommitted', 'Fouls'],
+        ];
+
+        const [espnRes, egyptMatches] = await Promise.all([
+          Promise.allSettled(
+            espnSlugs.map(async (slug) => {
+              const meta = LEAGUE_CATALOG.find((l) => l.slug === slug);
+              const raw = await fetchJson<any>(
+                `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard?dates=${espnDate}`
+              );
+              return (raw.events ?? []).map((ev: any): FootballMatch => {
+                const comp = ev.competitions?.[0];
+                const competitors = comp?.competitors ?? [];
+                const home = competitors.find((c: any) => c.homeAway === 'home') ?? competitors[0];
+                const away = competitors.find((c: any) => c.homeAway === 'away') ?? competitors[1];
+                const homeName = String(home?.team?.displayName ?? 'TBD');
+                const awayName = String(away?.team?.displayName ?? 'TBD');
+                const state = String(ev.status?.type?.state ?? 'pre');
+                const status: FootballMatch['status'] =
+                  state === 'in' ? 'live' : state === 'post' ? 'finished' : 'scheduled';
+                const isFav = favLower.some(
+                  (f) => f && (homeName.toLowerCase().includes(f) || awayName.toLowerCase().includes(f))
+                );
+
+                const broadcasts: string[] = [];
+                for (const b of Array.isArray(comp?.broadcasts) ? comp.broadcasts : []) {
+                  if (Array.isArray(b?.names)) {
+                    for (const n of b.names) {
+                      if (typeof n === 'string' && n.trim() && !broadcasts.includes(n.trim())) {
+                        broadcasts.push(n.trim());
+                      }
+                    }
+                  }
+                }
+
+                const homeStats = Array.isArray(home?.statistics) ? home.statistics : [];
+                const awayStats = Array.isArray(away?.statistics) ? away.statistics : [];
+                const stats = STAT_KEYS.map(([key, label]) => {
+                  const hVal = homeStats.find((s: any) => s?.name === key)?.displayValue;
+                  const aVal = awayStats.find((s: any) => s?.name === key)?.displayValue;
+                  return hVal != null && aVal != null
+                    ? { label, home: String(hVal), away: String(aVal) }
+                    : null;
+                }).filter(Boolean) as FootballMatch['stats'];
+
+                return {
+                  id: String(ev.id),
+                  leagueSlug: slug,
+                  leagueName: meta?.name ?? slug,
+                  leagueNameAr: meta?.nameAr,
+                  homeTeam: homeName,
+                  awayTeam: awayName,
+                  homeShort: String(home?.team?.abbreviation ?? homeName.slice(0, 3).toUpperCase()),
+                  awayShort: String(away?.team?.abbreviation ?? awayName.slice(0, 3).toUpperCase()),
+                  homeScore: status === 'scheduled' ? null : String(home?.score ?? '0'),
+                  awayScore: status === 'scheduled' ? null : String(away?.score ?? '0'),
+                  homeLogo: home?.team?.logo,
+                  awayLogo: away?.team?.logo,
+                  kickoffIso: String(ev.date ?? ''),
+                  status,
+                  statusText: String(ev.status?.type?.shortDetail ?? ''),
+                  venue: comp?.venue?.fullName || undefined,
+                  broadcastChannels: broadcasts.length > 0 ? broadcasts : undefined,
+                  stats: stats && stats.length > 0 ? stats : undefined,
+                  provider: 'espn',
+                  isBigMatch: isFav || slug === 'uefa.champions' || slug === 'caf.champions',
+                };
+              });
+            })
+          ),
+          wantEgypt ? fetchEgyptianLeagueMatches(dateKey, favLower) : Promise.resolve([]),
+        ]);
+
+        espnRes.forEach((r) => {
+          if (r.status === 'fulfilled') matches.push(...r.value);
+        });
+        matches.push(...egyptMatches);
+
+        matches.sort((a, b) => {
+          if (a.status === 'live' && b.status !== 'live') return -1;
+          if (b.status === 'live' && a.status !== 'live') return 1;
+          if (a.isBigMatch && !b.isBigMatch) return -1;
+          if (!a.isBigMatch && b.isBigMatch) return 1;
+          return a.kickoffIso.localeCompare(b.kickoffIso);
+        });
+
+        return {
+          date: dateKey,
+          matches,
+          updatedAt: Date.now(),
+          source: matches.length ? 'espn' : 'offline',
+          errors: [],
+        } satisfies FootballResponse;
       },
       surah: async (num) => {
+        const clamped = Math.max(1, Math.min(114, Math.floor(num)));
+        const cached = await readCachedSurahFromIdb(clamped);
+        if (cached) return cached;
+
         try {
-          const raw = await fetchJson<any>(`https://api.alquran.cloud/v1/surah/${num}/editions/quran-uthmani,en.sahih`);
+          const raw = await fetchJson<any>(
+            `https://api.alquran.cloud/v1/surah/${clamped}/editions/quran-uthmani,en.sahih`,
+            8000
+          );
           const ar = raw.data?.[0];
           const en = raw.data?.[1];
-          if (!ar) return null;
-          return {
-            surahNumber: num,
+          if (!ar || !Array.isArray(ar.ayahs)) {
+            return OFFLINE_VERIFIED_SURAHS[clamped] ?? null;
+          }
+          const result: SurahReaderData = {
+            surahNumber: clamped,
             nameAr: String(ar.name),
             nameEn: String(ar.englishName),
             ayahs: ar.ayahs.map((a: any, i: number) => ({
               numberInSurah: Number(a.numberInSurah),
               arabic: String(a.text),
               english: String(en?.ayahs?.[i]?.text ?? ''),
+              juz: Number(a.juz ?? 0) || undefined,
+              hizbQuarter: Number(a.hizbQuarter ?? 0) || undefined,
+              page: Number(a.page ?? 0) || undefined,
             })),
             source: 'alquran-cloud',
-          } satisfies SurahReaderData;
+          };
+          await cacheSurahInIdb(result);
+          return result;
         } catch {
-          return null;
+          return OFFLINE_VERIFIED_SURAHS[clamped] ?? null;
         }
       },
     },
     app: {
       openQuickNote: async () => {
-        alert('On mobile & web, open the Notes tab to add sticky notes. The floating Ctrl+Alt+N window runs in the Windows desktop app.');
+        // Handled smoothly in-app via navigation on web/mobile
       },
       closeQuickNote: async () => {},
       saveQuickNote: async () => true,
       setStartup: async () => true,
-      testNotification: async () => {
-        alert('Desktop notifications run in the standalone Windows app.');
-        return true;
-      },
-      getVersion: async () => '3.0.0-daylight',
+      testNotification: async () => true,
+      getVersion: async () => '4.0.0-life-os',
       getRepoInfo: async () => ({
         path: 'https://github.com/oelsheikh792-png/daylight-planner',
         isGitRepo: true,
-        userDataPath: getActiveLocalProfileId()
-          ? 'Browser LocalStorage (this device only)'
-          : 'Supabase Cloud (eu-central-1 · RLS protected)',
+        userDataPath: isDemoModeActive()
+          ? 'Isolated Demo Sandbox (not mixed with personal profiles)'
+          : getActiveLocalProfileId()
+          ? 'Browser LocalStorage + IndexedDB (this device only)'
+          : 'Supabase Cloud (eu-central-1 · Postgres RLS)',
       }),
       createDesktopShortcut: async () => ({
         ok: true,

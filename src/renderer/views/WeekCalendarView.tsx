@@ -62,15 +62,16 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
   const [blockKind, setBlockKind] = useState<TimeBlock['kind']>('focus');
   const [dragBlockId, setDragBlockId] = useState<string | null>(null);
 
-  // Calendar Event modal state
+  // Add / Edit Calendar Event modal state (supports proper All-Day vs Timed events — Bug #5 Fix!)
   const [eventModalDate, setEventModalDate] = useState<string | null>(null);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [eventTitle, setEventTitle] = useState('');
+  const [eventAllDay, setEventAllDay] = useState(true);
   const [eventTime, setEventTime] = useState('');
   const [eventEndTime, setEventEndTime] = useState('');
   const [eventCategory, setEventCategory] = useState<CalendarEvent['category']>('personal');
   const [eventNotes, setEventNotes] = useState('');
 
-  // Compute week days starting on user's preferred weekStartsOn
   const weekDays = useMemo(() => {
     const start = new Date(anchorDate);
     start.setHours(0, 0, 0, 0);
@@ -83,7 +84,6 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     });
   }, [anchorDate, vault.profile.weekStartsOn]);
 
-  // Ensure mobile selected day stays within visible week when navigating weeks
   const activeMobileDay = useMemo(() => {
     if (weekDays.some((w) => w.key === mobileSelectedDay)) return mobileSelectedDay;
     const hasToday = weekDays.find((w) => w.key === today);
@@ -135,7 +135,6 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
   const weekWorkouts = vault.workoutSessions.filter((s) => weekKeySet.has(s.date) && s.completed).length;
   const weekTasksDone = vault.tasks.filter((tk) => weekKeySet.has(tk.date) && tk.completed).length;
 
-  // Compute all conflicts across the visible week
   const weekConflicts = useMemo<ScheduleConflict[]>(() => {
     if (!conflictAlertsOn) return [];
     return weekDays.flatMap((wd) => detectScheduleConflicts(vault, wd.key));
@@ -146,7 +145,6 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     [weekConflicts]
   );
 
-  // Live preview conflict check inside the Add/Edit Time Block Modal
   const modalDraftConflict = useMemo(() => {
     if (!blockModal || !conflictAlertsOn) return null;
     const entries = collectScheduledEntriesForDate(vault, blockModal.date).filter(
@@ -184,6 +182,29 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     setBlockDuration(blk.durationHours);
     setBlockKind(blk.kind);
     setBlockModal({ date: blk.date, startHour: blk.startHour, editId: blk.id });
+  };
+
+  const openNewEventModal = (dateKey: string) => {
+    setEditingEventId(null);
+    setEventTitle('');
+    setEventAllDay(true);
+    setEventTime('');
+    setEventEndTime('');
+    setEventCategory('personal');
+    setEventNotes('');
+    setEventModalDate(dateKey);
+  };
+
+  const openEditEventModal = (ev: CalendarEvent) => {
+    setEditingEventId(ev.id);
+    setEventTitle(ev.title);
+    const isAllDay = ev.allDay ?? !ev.startTime;
+    setEventAllDay(isAllDay);
+    setEventTime(isAllDay ? '' : ev.startTime ?? '');
+    setEventEndTime(isAllDay ? '' : ev.endTime ?? '');
+    setEventCategory(ev.category);
+    setEventNotes(ev.notes ?? '');
+    setEventModalDate(ev.date);
   };
 
   const handleSaveBlock = (e: React.FormEvent) => {
@@ -251,23 +272,28 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
       match: '#0ea5e9',
       other: '#64748b',
     };
+    // Never assign a fabricated time if user left startTime empty or checked All-Day!
+    const isAllDay = eventAllDay || !eventTime.trim();
+    const payload: CalendarEvent = {
+      id: editingEventId ?? uid('evt'),
+      date: eventModalDate,
+      allDay: isAllDay,
+      startTime: isAllDay ? undefined : eventTime.trim(),
+      endTime: isAllDay || !eventEndTime.trim() ? undefined : eventEndTime.trim(),
+      title: eventTitle.trim(),
+      category: eventCategory,
+      color: colorMap[eventCategory],
+      notes: eventNotes.trim() || undefined,
+    };
+
     onUpdate((prev) => ({
       ...prev,
-      calendarEvents: [
-        ...prev.calendarEvents,
-        {
-          id: uid('evt'),
-          date: eventModalDate,
-          startTime: eventTime || undefined,
-          endTime: eventEndTime || undefined,
-          title: eventTitle.trim(),
-          category: eventCategory,
-          color: colorMap[eventCategory],
-          notes: eventNotes.trim() || undefined,
-        },
-      ],
+      calendarEvents: editingEventId
+        ? prev.calendarEvents.map((x) => (x.id === editingEventId ? payload : x))
+        : [...prev.calendarEvents, payload],
     }));
     setEventModalDate(null);
+    setEditingEventId(null);
     setEventTitle('');
     setEventTime('');
     setEventEndTime('');
@@ -286,6 +312,10 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
 
   const dayHeaderOrder = Array.from({ length: 7 }, (_, i) => (vault.profile.weekStartsOn + i) % 7);
 
+  // Untimed / All-day events helper (Bug #5 Fix!)
+  const getAllDayEvents = (dateKey: string) =>
+    vault.calendarEvents.filter((ev) => ev.date === dateKey && (ev.allDay || !ev.startTime));
+
   const renderSlotItems = (dateKey: string, dayOfWeek: number, hour: number) => {
     const blocksHere = weekBlocks.filter((b) => b.date === dateKey && Math.floor(b.startHour) === hour);
     const classesHere = vault.courses.flatMap((c) =>
@@ -296,8 +326,12 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     const examsHere = vault.exams.filter(
       (e) => e.date === dateKey && !e.completed && Number(e.startTime.split(':')[0]) === hour
     );
-    const eventsHere = vault.calendarEvents.filter(
-      (ev) => ev.date === dateKey && ev.startTime && Number(ev.startTime.split(':')[0]) === hour
+    const timedEventsHere = vault.calendarEvents.filter(
+      (ev) =>
+        ev.date === dateKey &&
+        !ev.allDay &&
+        Boolean(ev.startTime) &&
+        Number(ev.startTime!.split(':')[0]) === hour
     );
 
     return (
@@ -338,13 +372,16 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
           );
         })}
 
-        {eventsHere.map((ev) => {
+        {timedEventsHere.map((ev) => {
           const hasConflict = conflictEntryIds.has(ev.id);
           return (
             <div
               key={ev.id}
-              onClick={(e) => e.stopPropagation()}
-              className={`px-2 py-1 rounded-lg text-[11px] font-semibold text-white truncate shadow-sm flex items-center justify-between gap-1 ${
+              onClick={(e) => {
+                e.stopPropagation();
+                openEditEventModal(ev);
+              }}
+              className={`px-2 py-1 rounded-lg text-[11px] font-semibold text-white truncate shadow-sm flex items-center justify-between gap-1 cursor-pointer ${
                 hasConflict ? 'ring-2 ring-amber-300' : ''
               }`}
               style={{ background: ev.color }}
@@ -411,11 +448,13 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     [activeMobileDay]
   );
 
+  const mobileAllDayEvents = getAllDayEvents(activeMobileDay);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="max-w-[1440px] mx-auto px-4 pb-10 pt-2 space-y-4"
+      className="max-w-[1440px] mx-auto px-3.5 sm:px-5 pb-12 pt-2 space-y-4"
     >
       {/* Header Controls */}
       <div className="glass-card p-4 flex flex-wrap items-center justify-between gap-3">
@@ -429,7 +468,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 subTab === 'week' ? 'bg-[var(--accent)] text-white shadow-sm' : ''
               }`}
             >
-              <Clock className="w-3.5 h-3.5" />
+              <Clock className="w-3.5 h-3.5" strokeWidth={1.9} />
               {t.week.weekTab}
             </button>
             <button
@@ -439,14 +478,13 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 subTab === 'month' ? 'bg-[var(--accent)] text-white shadow-sm' : ''
               }`}
             >
-              <CalendarDays className="w-3.5 h-3.5" />
+              <CalendarDays className="w-3.5 h-3.5" strokeWidth={1.9} />
               {t.week.monthTab}
             </button>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Conflict Reminder Toggle */}
           <button
             type="button"
             onClick={toggleConflictReminders}
@@ -455,17 +493,11 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 ? 'bg-amber-500/12 border-amber-500/30 text-amber-600 dark:text-amber-300'
                 : 'bg-[var(--surface-subtle)] border-[var(--glass-border)] text-[var(--ink-muted)]'
             }`}
-            title={
-              isAr
-                ? 'تشغيل أو إيقاف تنبيهات تعارض المواعيد'
-                : 'Toggle optional reminders for overlapping schedule items'
-            }
           >
             {conflictAlertsOn ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5" />}
             <span>{isAr ? 'تنبيهات التعارض' : 'Conflict alerts'}</span>
           </button>
 
-          {/* Week / Month Navigation */}
           <div className="inline-flex items-center rounded-xl bg-[var(--surface-subtle)] border border-[var(--glass-border)] p-1">
             <button
               type="button"
@@ -500,7 +532,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
 
           <button
             type="button"
-            onClick={() => setEventModalDate(subTab === 'week' ? activeMobileDay : today)}
+            onClick={() => openNewEventModal(subTab === 'week' ? activeMobileDay : today)}
             className="h-9 px-3.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1 cursor-pointer"
             style={{ background: 'var(--accent)' }}
           >
@@ -510,7 +542,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
         </div>
       </div>
 
-      {/* Optional Scheduling Conflicts Alert List */}
+      {/* Scheduling Conflicts Banner */}
       {conflictAlertsOn && weekConflicts.length > 0 && (
         <div
           role="status"
@@ -539,7 +571,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
 
       {subTab === 'week' ? (
         <>
-          {/* MOBILE SINGLE-DAY TIME-BLOCKING VIEW (< md): No awkward horizontal scroll! */}
+          {/* MOBILE SINGLE-DAY VIEW (< md) WITH DEDICATED ALL-DAY EVENTS BANNER */}
           <div className="md:hidden glass-card p-3.5 space-y-3">
             <div className="grid grid-cols-7 gap-1">
               {weekDays.map((wd) => {
@@ -548,12 +580,13 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 const lbl = isAr
                   ? DAY_NAMES_AR[wd.date.getDay()].slice(0, 4)
                   : DAY_NAMES_EN[wd.date.getDay()];
+                const hasAllDay = getAllDayEvents(wd.key).length > 0;
                 return (
                   <button
                     key={wd.key}
                     type="button"
                     onClick={() => setMobileSelectedDay(wd.key)}
-                    className={`py-2 rounded-xl text-center transition cursor-pointer ${
+                    className={`py-2 rounded-xl text-center transition cursor-pointer relative ${
                       isSelected
                         ? 'bg-[var(--accent)] text-white shadow-sm'
                         : isTodayCell
@@ -563,18 +596,48 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                   >
                     <div className="text-[10px] font-semibold truncate px-0.5">{lbl}</div>
                     <div className="tabular text-sm font-bold leading-tight mt-0.5">{wd.date.getDate()}</div>
+                    {hasAllDay && (
+                      <span className="block w-1.5 h-1.5 rounded-full bg-amber-300 mx-auto mt-0.5" />
+                    )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="text-[11px] flex items-center justify-between px-1" style={{ color: 'var(--ink-muted)' }}>
-              <span>
-                {isAr
-                  ? 'اضغط على أي ساعة لإضافة فترة أو تعديلها'
-                  : 'Tap any hour slot to add or edit a time block'}
-              </span>
-              <span className="tabular font-semibold">{activeMobileDay}</span>
+            {/* Dedicated Mobile All-Day Events Area (Bug #5 Fix!) */}
+            <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--glass-border)] space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {isAr ? 'أحداث طوال اليوم' : 'All-day events'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openNewEventModal(activeMobileDay)}
+                  className="font-semibold hover:underline cursor-pointer"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  + {isAr ? 'إضافة حدث' : 'Add all-day'}
+                </button>
+              </div>
+              {mobileAllDayEvents.length === 0 ? (
+                <div className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {isAr ? 'لا توجد أحداث طوال اليوم في هذا التاريخ.' : 'No all-day events on this day.'}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {mobileAllDayEvents.map((ev) => (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => openEditEventModal(ev)}
+                      className="px-2.5 py-1 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                      style={{ background: ev.color }}
+                    >
+                      {ev.title}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="divide-y divide-slate-400/10">
@@ -595,17 +658,19 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
             </div>
           </div>
 
-          {/* DESKTOP & TABLET 7-DAY TIME-BLOCKING GRID (md+) */}
+          {/* DESKTOP & TABLET 7-DAY GRID (md+) WITH DEDICATED ALL-DAY ROW */}
           <div className="hidden md:block glass-card p-3.5 overflow-x-auto">
             <div className="text-xs mb-2.5 px-1 flex items-center justify-between" style={{ color: 'var(--ink-muted)' }}>
               <span>{t.week.dragHint}</span>
               <span>
-                {isAr ? 'اضغط على الفترة لتعديل وقتها أو عنوانها' : 'Click any block to edit its title or duration'}
+                {isAr
+                  ? 'اضغط على خانة طوال اليوم لإضافة حدث غير محدد بوقت'
+                  : 'Click the All-day row for untimed events, or any hour slot for time blocks'}
               </span>
             </div>
             <div className="min-w-[740px]">
               {/* Day headers */}
-              <div className="grid grid-cols-[64px_repeat(7,1fr)] gap-1.5 pb-2 border-b border-[var(--glass-border)]">
+              <div className="grid grid-cols-[72px_repeat(7,1fr)] gap-1.5 pb-2 border-b border-[var(--glass-border)]">
                 <div />
                 {weekDays.map((wd) => {
                   const isTodayCell = wd.key === today;
@@ -624,10 +689,46 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 })}
               </div>
 
+              {/* Dedicated All-Day Row (Bug #5 Fix — untimed events never hidden or given fake times!) */}
+              <div className="grid grid-cols-[72px_repeat(7,1fr)] gap-1.5 py-2 border-b border-[var(--glass-border)] bg-[var(--surface-subtle)]/50">
+                <div
+                  className="text-[11px] font-semibold flex items-center justify-end pe-2"
+                  style={{ color: 'var(--ink-secondary)' }}
+                >
+                  {isAr ? 'طوال اليوم' : 'All-day'}
+                </div>
+                {weekDays.map((wd) => {
+                  const allDayList = getAllDayEvents(wd.key);
+                  return (
+                    <div
+                      key={wd.key}
+                      onClick={() => openNewEventModal(wd.key)}
+                      className="min-h-[36px] rounded-lg hover:bg-[var(--surface-hover)] p-1 space-y-1 cursor-pointer transition"
+                      title={isAr ? 'إضافة حدث طوال اليوم' : 'Add all-day event'}
+                    >
+                      {allDayList.map((ev) => (
+                        <div
+                          key={ev.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditEventModal(ev);
+                          }}
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-white truncate shadow-sm cursor-pointer"
+                          style={{ background: ev.color }}
+                          title={ev.title}
+                        >
+                          {ev.title}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+
               {/* Hour grid */}
               <div className="divide-y divide-slate-400/10">
                 {HOURS.map((hour) => (
-                  <div key={hour} className="grid grid-cols-[64px_repeat(7,1fr)] gap-1.5 min-h-[46px]">
+                  <div key={hour} className="grid grid-cols-[72px_repeat(7,1fr)] gap-1.5 min-h-[46px]">
                     <div
                       className="tabular text-[11px] font-medium pt-1.5 text-end pe-2"
                       style={{ color: 'var(--ink-muted)' }}
@@ -687,7 +788,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
           </div>
         </>
       ) : (
-        /* Monthly Calendar */
+        /* Monthly Calendar with Distinct All-Day vs Timed Placement */
         <div className="glass-card p-3 sm:p-4">
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center">
             {dayHeaderOrder.map((dIdx) => (
@@ -699,15 +800,19 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {monthGrid.map((cell) => {
               const isTodayCell = cell.key === today;
-              const events = vault.calendarEvents.filter((e) => e.date === cell.key);
+              const allDayEvs = vault.calendarEvents.filter(
+                (e) => e.date === cell.key && (e.allDay || !e.startTime)
+              );
+              const timedEvs = vault.calendarEvents
+                .filter((e) => e.date === cell.key && !e.allDay && Boolean(e.startTime))
+                .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''));
               const exams = vault.exams.filter((e) => e.date === cell.key);
               const workouts = vault.workoutSessions.filter((w) => w.date === cell.key && w.completed);
               return (
-                <button
+                <div
                   key={cell.key}
-                  type="button"
-                  onClick={() => setEventModalDate(cell.key)}
-                  className={`min-h-[76px] sm:min-h-[96px] p-1.5 sm:p-2 rounded-xl border text-start flex flex-col gap-1 transition hover:border-[var(--accent)] cursor-pointer ${
+                  onClick={() => openNewEventModal(cell.key)}
+                  className={`min-h-[84px] sm:min-h-[104px] p-1.5 sm:p-2 rounded-xl border text-start flex flex-col gap-1 transition hover:border-[var(--accent)] cursor-pointer ${
                     isTodayCell
                       ? 'bg-[var(--accent-soft)] border-[var(--accent)]'
                       : 'bg-[var(--surface-subtle)] border-transparent'
@@ -722,6 +827,20 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                     )}
                   </div>
                   <div className="space-y-0.5 overflow-hidden">
+                    {allDayEvs.map((ev) => (
+                      <div
+                        key={ev.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEditEventModal(ev);
+                        }}
+                        className="text-[10px] font-bold px-1.5 py-0.5 rounded text-white truncate"
+                        style={{ background: ev.color }}
+                        title={`${isAr ? 'طوال اليوم' : 'All day'}: ${ev.title}`}
+                      >
+                        {ev.title}
+                      </div>
+                    ))}
                     {exams.map((ex) => (
                       <div
                         key={ex.id}
@@ -730,27 +849,22 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                         {ex.title}
                       </div>
                     ))}
-                    {events.map((ev) => (
+                    {timedEvs.map((ev) => (
                       <div
                         key={ev.id}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (confirm(`Delete "${ev.title}"?`)) {
-                            onUpdate((prev) => ({
-                              ...prev,
-                              calendarEvents: prev.calendarEvents.filter((x) => x.id !== ev.id),
-                            }));
-                          }
+                          openEditEventModal(ev);
                         }}
-                        className="text-[10px] font-semibold px-1.5 py-0.5 rounded text-white truncate"
-                        style={{ background: ev.color }}
+                        className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-black/25 border border-white/10 truncate flex items-center gap-1"
                       >
-                        {ev.startTime ? `${ev.startTime} ` : ''}
-                        {ev.title}
+                        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: ev.color }} />
+                        <span className="tabular opacity-75">{ev.startTime}</span>
+                        <span className="truncate">{ev.title}</span>
                       </div>
                     ))}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -862,11 +976,20 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
         </form>
       </Modal>
 
-      {/* Calendar Event Modal */}
+      {/* Calendar Event Add / Edit Modal (with proper All-Day Event support!) */}
       <Modal
         open={Boolean(eventModalDate)}
-        title={t.week.addEvent}
-        onClose={() => setEventModalDate(null)}
+        title={
+          editingEventId
+            ? isAr
+              ? 'تعديل الحدث'
+              : 'Edit Event'
+            : t.week.addEvent
+        }
+        onClose={() => {
+          setEventModalDate(null);
+          setEditingEventId(null);
+        }}
         maxWidthClass="max-w-sm"
       >
         <form onSubmit={handleSaveEvent} className="space-y-3">
@@ -882,26 +1005,40 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
             autoFocus
             required
           />
-          <div className="grid grid-cols-2 gap-2">
-            <label className="text-[11px] space-y-1">
-              <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'من (اختياري)' : 'Start (optional)'}</span>
-              <input
-                type="time"
-                className="glass-input w-full px-2.5 py-1.5 text-xs tabular"
-                value={eventTime}
-                onChange={(e) => setEventTime(e.target.value)}
-              />
-            </label>
-            <label className="text-[11px] space-y-1">
-              <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'إلى (اختياري)' : 'End (optional)'}</span>
-              <input
-                type="time"
-                className="glass-input w-full px-2.5 py-1.5 text-xs tabular"
-                value={eventEndTime}
-                onChange={(e) => setEventEndTime(e.target.value)}
-              />
-            </label>
-          </div>
+
+          <label className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-subtle)] text-xs font-semibold cursor-pointer">
+            <span>{isAr ? 'حدث طوال اليوم (بدون وقت محدد)' : 'All-day event (no specific time)'}</span>
+            <input
+              type="checkbox"
+              checked={eventAllDay}
+              onChange={(e) => setEventAllDay(e.target.checked)}
+            />
+          </label>
+
+          {!eventAllDay && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[11px] space-y-1">
+                <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'وقت البداية' : 'Start time'}</span>
+                <input
+                  type="time"
+                  className="glass-input w-full px-2.5 py-1.5 text-xs tabular"
+                  value={eventTime}
+                  onChange={(e) => setEventTime(e.target.value)}
+                  required={!eventAllDay}
+                />
+              </label>
+              <label className="text-[11px] space-y-1">
+                <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'وقت النهاية (اختياري)' : 'End time (optional)'}</span>
+                <input
+                  type="time"
+                  className="glass-input w-full px-2.5 py-1.5 text-xs tabular"
+                  value={eventEndTime}
+                  onChange={(e) => setEventEndTime(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
+
           <select
             className="glass-input w-full px-3 py-2 text-xs"
             value={eventCategory}
@@ -921,13 +1058,32 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
             value={eventNotes}
             onChange={(e) => setEventNotes(e.target.value)}
           />
-          <button
-            type="submit"
-            className="w-full py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
-            style={{ background: 'var(--accent)' }}
-          >
-            {t.common.save}
-          </button>
+          <div className="flex items-center gap-2">
+            {editingEventId && (
+              <button
+                type="button"
+                onClick={() => {
+                  const idToDel = editingEventId;
+                  onUpdate((prev) => ({
+                    ...prev,
+                    calendarEvents: prev.calendarEvents.filter((x) => x.id !== idToDel),
+                  }));
+                  setEventModalDate(null);
+                  setEditingEventId(null);
+                }}
+                className="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 cursor-pointer"
+              >
+                {t.common.delete}
+              </button>
+            )}
+            <button
+              type="submit"
+              className="flex-1 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer"
+              style={{ background: 'var(--accent)' }}
+            >
+              {t.common.save}
+            </button>
+          </div>
         </form>
       </Modal>
     </motion.div>

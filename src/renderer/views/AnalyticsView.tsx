@@ -27,6 +27,7 @@ import {
 } from 'recharts';
 import type { NavTab, PrayerName, PrayerTimesData, VaultData } from '@shared/types';
 import { offsetDateKey, todayKey } from '@shared/defaults';
+import { computeDailyScore } from '@shared/scoring';
 import { AnimatedNumber, StaggerCard, StaggerPage } from '../components/MotionPrimitives';
 
 interface AnalyticsViewProps {
@@ -72,19 +73,15 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
         .filter((s) => s.date === key && s.completed)
         .reduce((sum, s) => sum + s.durationMin, 0);
 
-      // Balanced real score across active metrics that exist on that day
-      const components: number[] = [];
-      if (vault.habits.length > 0) components.push(habitsDone / vault.habits.length);
-      if (tasksTotal > 0) components.push(tasksDone / tasksTotal);
-      if (waterL > 0) components.push(Math.min(1, (vault.waterLogs[key] ?? 0) / Math.max(1, vault.settings.waterGoalMl)));
-      if (prayersDone > 0) components.push(prayersDone / 5);
-      if (quranPages > 0) components.push(Math.min(1, quranPages / Math.max(1, vault.quran.dailyPageGoal)));
-      const score = components.length > 0 ? Math.round((components.reduce((a, b) => a + b, 0) / components.length) * 100) : 0;
+      // Authoritative unified Daily Score (identical to TodayView — zero duplicate scoring or divergence!)
+      const scoreInfo = computeDailyScore(vault, key);
+      const score = scoreInfo.totalPercent;
 
       return {
         key,
         label,
         score,
+        hasActivity: scoreInfo.hasRecordedActivity,
         tasksDone,
         habitsDone,
         habitsPct,
@@ -165,11 +162,12 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ vault, prayers, on
   }, [vault, prayers, today]);
 
   // Aggregate summary numbers (purely real)
-  const activeDays = dailySeries.filter((d) => d.score > 0).length;
+  const activeDays = dailySeries.filter((d) => d.hasActivity || d.score > 0).length;
   const avgScore = activeDays > 0
-    ? Math.round(dailySeries.reduce((s, d) => s + d.score, 0) / activeDays)
+    ? Math.round(dailySeries.filter((d) => d.hasActivity || d.score > 0).reduce((s, d) => s + d.score, 0) / activeDays)
     : 0;
-  const totalStudyH = vault.exams.reduce((s, e) => s + (e.studyMinutes ?? 0), 0) / 60;
+  const pomodoroHours = Object.values(vault.pomodoroLogs ?? {}).reduce((a, b) => a + b, 0) / 60;
+  const totalStudyH = vault.exams.reduce((s, e) => s + (e.studyMinutes ?? 0), 0) / 60 + pomodoroHours;
   const totalQuranPages = Object.values(vault.quran.wirdLogs).reduce((a, b) => a + b, 0);
   const completedWorkouts = vault.workoutSessions.filter((s) => s.completed).length;
 

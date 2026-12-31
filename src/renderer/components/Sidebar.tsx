@@ -23,6 +23,8 @@ import {
   SlidersHorizontal,
   Smartphone,
   Users,
+  Bell,
+  Timer,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { EnabledModules, Language, NavTab, ThemeMode } from '@shared/types';
@@ -44,10 +46,13 @@ interface SidebarProps {
   onOpenCustomize: () => void;
   onOpenMobile: () => void;
   onOpenProfiles: () => void;
+  onOpenNotifications: () => void;
+  onOpenFocusMode: () => void;
   onLock: () => void;
   seasonBadge: string;
   upcomingExamsCount: number;
   hifzDueCount: number;
+  unreadNotifications: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -65,10 +70,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenCustomize,
   onOpenMobile,
   onOpenProfiles,
+  onOpenNotifications,
+  onOpenFocusMode,
   onLock,
   seasonBadge,
   upcomingExamsCount,
   hifzDueCount,
+  unreadNotifications,
 }) => {
   const t = getT(language);
   const isAr = language === 'ar';
@@ -292,8 +300,34 @@ export const Sidebar: React.FC<SidebarProps> = ({
           ))}
         </nav>
 
-        {/* Bottom Dock: Customize + Mobile Sync + Quick Note + AR/EN/Dark/Lock */}
+        {/* Bottom Dock: Alerts + Pomodoro + Customize + Mobile Sync + Quick Note + AR/EN/Dark/Lock */}
         <div className="pt-2 border-t border-white/15 space-y-1.5">
+          <div className={`grid ${slim ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-1.5'}`}>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => { onOpenNotifications(); setMobileOpen(false); }}
+              className="relative rounded-xl py-2 px-2 text-[11px] font-semibold flex items-center justify-center gap-1 bg-white/14 hover:bg-white/22 text-white transition cursor-pointer"
+              title={isAr ? 'مركز التنبيهات' : 'Notification Center'}
+            >
+              <Bell className="w-3.5 h-3.5" strokeWidth={1.9} />
+              {!slim && <span>{isAr ? 'التنبيهات' : 'Alerts'}</span>}
+              {unreadNotifications > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-bold tabular">
+                  {unreadNotifications}
+                </span>
+              )}
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.94 }}
+              onClick={() => { onOpenFocusMode(); setMobileOpen(false); }}
+              className="rounded-xl py-2 px-2 text-[11px] font-semibold flex items-center justify-center gap-1 bg-white/14 hover:bg-white/22 text-white transition cursor-pointer"
+              title={isAr ? 'مؤقت التركيز (بومودورو)' : 'Pomodoro Focus Mode'}
+            >
+              <Timer className="w-3.5 h-3.5 text-emerald-400" strokeWidth={1.9} />
+              {!slim && <span>{isAr ? 'بومودورو' : 'Focus'}</span>}
+            </motion.button>
+          </div>
+
           <div className={`grid ${slim ? 'grid-cols-1 gap-1' : 'grid-cols-2 gap-1.5'}`}>
             <motion.button
               whileTap={{ scale: 0.94 }}
@@ -395,12 +429,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <button
+            onClick={onOpenNotifications}
+            aria-label={isAr ? 'مركز التنبيهات' : 'Notification Center'}
+            className="relative glass-pill h-10 w-10 rounded-full flex items-center justify-center cursor-pointer"
+            title={isAr ? 'مركز التنبيهات' : 'Notifications'}
+          >
+            <Bell className="w-4 h-4" strokeWidth={1.9} />
+            {unreadNotifications > 0 && (
+              <span className="absolute -top-0.5 -end-0.5 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-bold flex items-center justify-center tabular">
+                {unreadNotifications}
+              </span>
+            )}
+          </button>
+          <button
             onClick={onOpenCustomize}
             aria-label={isAr ? 'تخصيص الأقسام' : 'Customize modules'}
             className="glass-pill h-10 w-10 rounded-full flex items-center justify-center cursor-pointer"
             title="Customize"
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-3.5 h-3.5" strokeWidth={1.9} />
           </button>
           <button
             onClick={onToggleLanguage}

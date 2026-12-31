@@ -10,9 +10,11 @@ import {
   Flame,
   CheckCircle2,
   BookOpen,
+  Bell,
+  User,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import type { ExamItem, ExamType, VaultData } from '@shared/types';
+import type { ExamItem, ExamReminderPreset, ExamReminderRule, ExamType, VaultData } from '@shared/types';
 import { getT } from '@shared/i18n';
 import { todayKey, uid } from '@shared/defaults';
 import { Modal } from '../components/Modal';
@@ -38,6 +40,25 @@ function getCountdownParts(date: string, startTime: string, nowTs: number) {
   return { days, hours, minutes, isPast: target <= nowTs };
 }
 
+const EXAM_REMINDER_PRESETS: {
+  preset: Exclude<ExamReminderPreset, 'custom'>;
+  minutesBefore: number;
+}[] = [
+  { preset: '7d', minutesBefore: 7 * 1440 },
+  { preset: '3d', minutesBefore: 3 * 1440 },
+  { preset: '1d', minutesBefore: 1440 },
+  { preset: '2h', minutesBefore: 120 },
+];
+
+function buildDefaultReminders(): ExamReminderRule[] {
+  return EXAM_REMINDER_PRESETS.map((p) => ({
+    id: uid('rem'),
+    preset: p.preset,
+    minutesBefore: p.minutesBefore,
+    enabled: true,
+  }));
+}
+
 export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
   const lang = vault.settings.language;
   const isAr = lang === 'ar';
@@ -61,8 +82,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
   const [fEnd, setFEnd] = useState('12:00');
   const [fRoom, setFRoom] = useState('');
   const [fSeat, setFSeat] = useState('');
+  const [fInstructor, setFInstructor] = useState('');
   const [fTopics, setFTopics] = useState('');
   const [fNotes, setFNotes] = useState('');
+  const [fReminders, setFReminders] = useState<ExamReminderRule[]>(() => buildDefaultReminders());
+  const [fCustomHours, setFCustomHours] = useState('');
 
   // Keep live countdown ticking cleanly every 30s
   useEffect(() => {
@@ -105,8 +129,11 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
     setFEnd('12:00');
     setFRoom('');
     setFSeat('');
+    setFInstructor('');
     setFTopics('');
     setFNotes('');
+    setFReminders(buildDefaultReminders());
+    setFCustomHours('');
     setModalOpen(true);
   };
 
@@ -120,8 +147,12 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
     setFEnd(ex.endTime);
     setFRoom(ex.room);
     setFSeat(ex.seat ?? '');
+    setFInstructor(ex.instructor ?? '');
     setFTopics(ex.topics.map((tp) => tp.text).join('\n'));
     setFNotes(ex.notes ?? '');
+    setFReminders(ex.reminders && ex.reminders.length > 0 ? ex.reminders : buildDefaultReminders());
+    const customRule = ex.reminders?.find((r) => r.preset === 'custom' && r.enabled);
+    setFCustomHours(customRule ? String(Math.round(customRule.minutesBefore / 60)) : '');
     setModalOpen(true);
   };
 
@@ -135,6 +166,21 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
       text,
       done: existingMap.get(text) ?? false,
     }));
+
+    const baseReminders = fReminders.filter((r) => r.preset !== 'custom');
+    const customHrs = Number(fCustomHours);
+    const mergedReminders: ExamReminderRule[] =
+      customHrs > 0
+        ? [
+            ...baseReminders,
+            {
+              id: uid('rem'),
+              preset: 'custom',
+              minutesBefore: Math.round(customHrs * 60),
+              enabled: true,
+            },
+          ]
+        : baseReminders;
 
     if (editing) {
       onUpdate((prev) => ({
@@ -151,8 +197,10 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
                 endTime: fEnd,
                 room: fRoom.trim(),
                 seat: fSeat.trim() || undefined,
+                instructor: fInstructor.trim() || undefined,
                 topics,
                 notes: fNotes.trim() || undefined,
+                reminders: mergedReminders,
               }
             : x
         ),
@@ -172,11 +220,13 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
             endTime: fEnd,
             room: fRoom.trim(),
             seat: fSeat.trim() || undefined,
+            instructor: fInstructor.trim() || undefined,
             topics,
             completed: false,
             notes: fNotes.trim() || undefined,
             studyMinutes: 0,
             confidence: 2,
+            reminders: mergedReminders,
           },
         ],
       }));
@@ -438,6 +488,49 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
                           <MapPin className="w-3 h-3" /> {ex.room}{ex.seat ? ` (${ex.seat})` : ''}
                         </span>
                       )}
+                      {ex.instructor && (
+                        <span className="inline-flex items-center gap-0.5">
+                          <User className="w-3 h-3" /> {ex.instructor}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1 mt-1.5">
+                      <Bell className="w-3 h-3 opacity-60 me-0.5" />
+                      {EXAM_REMINDER_PRESETS.map((rp) => {
+                        const activeRem = (ex.reminders ?? buildDefaultReminders()).find((r) => r.preset === rp.preset)?.enabled ?? false;
+                        return (
+                          <button
+                            key={rp.preset}
+                            type="button"
+                            onClick={() =>
+                              onUpdate((prev) => ({
+                                ...prev,
+                                exams: prev.exams.map((item) => {
+                                  if (item.id !== ex.id) return item;
+                                  const base = item.reminders ?? buildDefaultReminders();
+                                  const has = base.some((r) => r.preset === rp.preset);
+                                  const next = has
+                                    ? base.map((r) => (r.preset === rp.preset ? { ...r, enabled: !r.enabled } : r))
+                                    : [...base, { id: uid('rem'), preset: rp.preset, minutesBefore: rp.minutesBefore, enabled: true }];
+                                  return { ...item, reminders: next };
+                                }),
+                              }))
+                            }
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                              activeRem ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[var(--surface-subtle)] opacity-55'
+                            }`}
+                          >
+                            {rp.preset}
+                          </button>
+                        );
+                      })}
+                      {(ex.reminders ?? [])
+                        .filter((r) => r.preset === 'custom' && r.enabled)
+                        .map((r) => (
+                          <span key={r.id} className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 tabular">
+                            {Math.round(r.minutesBefore / 60)}h
+                          </span>
+                        ))}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -634,7 +727,9 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
               <option value="midterm">{t.courses.midterm}</option>
               <option value="quiz">{t.courses.quiz}</option>
               <option value="practical">{t.courses.practical}</option>
+              <option value="oral">{t.courses.oral}</option>
               <option value="project">{t.courses.project}</option>
+              <option value="assignment">{t.courses.assignment}</option>
             </select>
           </div>
           <input type="text" className="glass-input w-full px-3 py-2 text-sm" placeholder={isAr ? 'اسم المادة / الامتحان' : 'Subject / Exam title'} value={fTitle} onChange={(e) => setFTitle(e.target.value)} required />
@@ -643,9 +738,46 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
             <input type="time" className="glass-input px-2 py-2 text-xs" value={fStart} onChange={(e) => setFStart(e.target.value)} />
             <input type="time" className="glass-input px-2 py-2 text-xs" value={fEnd} onChange={(e) => setFEnd(e.target.value)} />
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             <input type="text" className="glass-input px-3 py-2 text-xs" placeholder={t.courses.room} value={fRoom} onChange={(e) => setFRoom(e.target.value)} />
             <input type="text" className="glass-input px-3 py-2 text-xs" placeholder={t.courses.seat} value={fSeat} onChange={(e) => setFSeat(e.target.value)} />
+            <input type="text" className="glass-input px-3 py-2 text-xs" placeholder={t.courses.instructor} value={fInstructor} onChange={(e) => setFInstructor(e.target.value)} />
+          </div>
+          <div className="p-2.5 rounded-xl bg-[var(--surface-subtle)] space-y-2 text-xs">
+            <div className="font-semibold flex items-center gap-1.5">
+              <Bell className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{isAr ? 'تذكيرات الامتحان' : 'Exam reminders'}</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {EXAM_REMINDER_PRESETS.map((rp) => {
+                const on = fReminders.find((r) => r.preset === rp.preset)?.enabled ?? false;
+                return (
+                  <button
+                    key={rp.preset}
+                    type="button"
+                    onClick={() =>
+                      setFReminders((prev) =>
+                        prev.map((r) => (r.preset === rp.preset ? { ...r, enabled: !r.enabled } : r))
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
+                      on ? 'bg-emerald-600 text-white' : 'bg-black/15 opacity-60'
+                    }`}
+                  >
+                    {rp.preset}
+                  </button>
+                );
+              })}
+              <input
+                type="number"
+                min={1}
+                max={720}
+                placeholder={isAr ? 'ساعات مخصصة' : 'Custom hrs'}
+                value={fCustomHours}
+                onChange={(e) => setFCustomHours(e.target.value)}
+                className="glass-input w-28 px-2 py-1 text-xs tabular"
+              />
+            </div>
           </div>
           <textarea rows={3} className="glass-input w-full p-2.5 text-xs" placeholder={isAr ? 'موضوعات المراجعة (سطر لكل موضوع)' : 'Revision topics (one per line)'} value={fTopics} onChange={(e) => setFTopics(e.target.value)} />
           <input type="text" className="glass-input w-full px-3 py-2 text-xs" placeholder={isAr ? 'ملاحظات إضافية...' : 'Extra notes (allowed calculator, sheets, etc.)'} value={fNotes} onChange={(e) => setFNotes(e.target.value)} />

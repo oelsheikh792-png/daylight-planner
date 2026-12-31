@@ -12,16 +12,18 @@ export function getWallpaperUrl(season: ResolvedSeason, isDark: boolean): string
   switch (season) {
     case 'ramadan':
       return ramadanNight;
+    case 'eid-fitr':
+    case 'eid-adha':
     case 'eid':
-      return isDark ? ramadanNight : eidDawn;
+      return eidDawn;
     case 'christmas':
       return christmasTwilight;
     case 'spring':
-      return isDark ? winterNight : springDay;
+      return springDay;
     case 'summer':
-      return isDark ? winterNight : summerDay;
+      return summerDay;
     case 'autumn':
-      return isDark ? winterNight : autumnDay;
+      return autumnDay;
     case 'winter':
     default:
       return isDark ? winterNight : winterDay;

@@ -157,7 +157,9 @@ export const TRANSLATIONS = {
       midterm: 'Midterm',
       final: 'Final',
       practical: 'Practical',
+      oral: 'Oral',
       project: 'Project',
+      assignment: 'Assignment',
     },
     quran: {
       title: 'Quran & Memorization',
@@ -408,7 +410,9 @@ export const TRANSLATIONS = {
       midterm: 'ميدتيرم',
       final: 'فاينال',
       practical: 'عملي',
+      oral: 'شفوي',
       project: 'مشروع',
+      assignment: 'تكليف',
     },
     quran: {
       title: 'القرآن والحفظ',

@@ -8,6 +8,7 @@ import type {
   WeatherData,
 } from '../shared/types';
 import { LEAGUE_CATALOG } from '../shared/themes';
+import { OFFLINE_VERIFIED_SURAHS } from '../shared/azkar';
 import { approximateHijri, calculateOfflinePrayers } from './prayerFallback';
 import { atomicWriteJson } from './security';
 
@@ -218,6 +219,32 @@ export class ExternalServices {
             BIG_TEAMS.some((t) => awayLower.includes(t));
           const isBigLeague = slug === 'uefa.champions' || slug === 'caf.champions' || slug === 'fifa.world';
 
+          const broadcasts: string[] = [];
+          for (const b of Array.isArray(comp?.broadcasts) ? comp.broadcasts : []) {
+            if (Array.isArray(b?.names)) {
+              for (const n of b.names) {
+                if (typeof n === 'string' && n.trim() && !broadcasts.includes(n.trim())) {
+                  broadcasts.push(n.trim());
+                }
+              }
+            }
+          }
+
+          const STAT_KEYS: [string, string][] = [
+            ['possessionPct', 'Possession %'],
+            ['totalShots', 'Shots'],
+            ['shotsOnTarget', 'On Target'],
+            ['wonCorners', 'Corners'],
+            ['foulsCommitted', 'Fouls'],
+          ];
+          const homeStats = Array.isArray(home?.statistics) ? home.statistics : [];
+          const awayStats = Array.isArray(away?.statistics) ? away.statistics : [];
+          const stats = STAT_KEYS.map(([key, label]) => {
+            const hVal = homeStats.find((s: any) => s?.name === key)?.displayValue;
+            const aVal = awayStats.find((s: any) => s?.name === key)?.displayValue;
+            return hVal != null && aVal != null ? { label, home: String(hVal), away: String(aVal) } : null;
+          }).filter(Boolean) as FootballMatch['stats'];
+
           return {
             id: String(ev.id),
             leagueSlug: slug,
@@ -235,6 +262,9 @@ export class ExternalServices {
             status,
             statusText: statusDesc,
             venue: comp?.venue?.fullName,
+            broadcastChannels: broadcasts.length > 0 ? broadcasts : undefined,
+            stats: stats && stats.length > 0 ? stats : undefined,
+            provider: 'espn',
             isBigMatch: isFavorite || isBigTeamMatch || isBigLeague,
           };
         });
@@ -301,13 +331,16 @@ export class ExternalServices {
           numberInSurah: Number(a.numberInSurah),
           arabic: String(a.text),
           english: String(en?.ayahs?.[i]?.text ?? ''),
+          juz: Number(a.juz ?? 0) || undefined,
+          hizbQuarter: Number(a.hizbQuarter ?? 0) || undefined,
+          page: Number(a.page ?? 0) || undefined,
         })),
         source: 'alquran-cloud',
       };
       this.writeCache(cacheKey, data);
       return data;
     } catch {
-      return null;
+      return OFFLINE_VERIFIED_SURAHS[num] ?? null;
     }
   }
 }

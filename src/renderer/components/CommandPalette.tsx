@@ -16,6 +16,8 @@ import {
   Languages,
   SlidersHorizontal,
   Smartphone,
+  Bell,
+  Timer,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { NavTab, VaultData } from '@shared/types';
@@ -31,6 +33,8 @@ interface CommandPaletteProps {
   onAddWater: () => void;
   onOpenCustomize: () => void;
   onOpenMobile: () => void;
+  onOpenNotifications: () => void;
+  onOpenFocusMode: () => void;
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -43,6 +47,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onAddWater,
   onOpenCustomize,
   onOpenMobile,
+  onOpenNotifications,
+  onOpenFocusMode,
 }) => {
   const [query, setQuery] = useState('');
   const lang = vault.settings.language;
@@ -74,6 +80,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       { id: 'go-football', label: t.nav.football, hint: 'Page', icon: Trophy, run: () => onNavigate('football') },
       { id: 'go-notes', label: t.nav.notes, hint: 'Page', icon: StickyNote, run: () => onNavigate('notes') },
       { id: 'go-settings', label: t.nav.settings, hint: 'Page', icon: Settings, run: () => onNavigate('settings') },
+      { id: 'act-focus', label: isAr ? 'فتح مؤقت التركيز (بومودورو)' : 'Start Pomodoro Focus Timer', hint: 'Focus', icon: Timer, run: onOpenFocusMode },
+      { id: 'act-alerts', label: isAr ? 'فتح مركز التنبيهات' : 'Open Smart Notification Center', hint: 'Alerts', icon: Bell, run: onOpenNotifications },
       { id: 'act-water', label: isAr ? `تسجيل كوب ماء (+${vault.settings.waterCupMl}مل)` : `Log water (+${vault.settings.waterCupMl}ml)`, hint: 'Quick log', icon: Droplets, run: onAddWater },
       { id: 'act-theme', label: isAr ? 'تبديل الليلي / النهاري' : 'Toggle Dark / Light theme', hint: 'Action', icon: Moon, run: onToggleTheme },
       { id: 'act-lang', label: isAr ? 'Switch to English (LTR)' : 'التحويل إلى العربية (RTL)', hint: 'Action', icon: Languages, run: onToggleLanguage },

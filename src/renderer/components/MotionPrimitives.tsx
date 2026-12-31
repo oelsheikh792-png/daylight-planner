@@ -133,18 +133,16 @@ export const StaggerPage: React.FC<{
     animate="show"
     exit="exit"
     variants={{
-      hidden: { opacity: 0, y: 14, filter: 'blur(4px)' },
+      hidden: { opacity: 0, y: 8 },
       show: {
         opacity: 1,
         y: 0,
-        filter: 'blur(0px)',
-        transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1], staggerChildren: 0.045 },
+        transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1], staggerChildren: 0.035 },
       },
       exit: {
         opacity: 0,
-        y: -10,
-        filter: 'blur(3px)',
-        transition: { duration: 0.16, ease: 'easeIn' },
+        y: -6,
+        transition: { duration: 0.14, ease: 'easeIn' },
       },
     }}
     className={className}

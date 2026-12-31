@@ -337,9 +337,14 @@ export const ProfileManagerModal: React.FC<ProfileManagerModalProps> = ({
                           {(p.name.trim()[0] || 'D').toUpperCase()}
                         </span>
                         <span className="min-w-0">
-                          <span className="block font-semibold truncate">{label}</span>
+                          <span className="block font-semibold truncate">
+                            {label}
+                            {p.encrypted ? (isAr ? ' 🔒' : ' 🔒') : ''}
+                          </span>
                           <span className="block text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                            {p.city} {isCurrent ? (isAr ? '· النشط حالياً' : '· Active') : ''}
+                            {p.city}
+                            {p.encrypted ? (isAr ? ' · مشفّر AES-GCM' : ' · AES-GCM Encrypted') : ''}
+                            {isCurrent ? (isAr ? ' · النشط حالياً' : ' · Active') : ''}
                           </span>
                         </span>
                       </button>

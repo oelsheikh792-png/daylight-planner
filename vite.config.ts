@@ -24,6 +24,8 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
+            if (id.includes('tesseract.js')) return 'vendor-ocr';
+            if (id.includes('pdfjs-dist')) return 'vendor-pdf';
             if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
             if (id.includes('framer-motion') || id.includes('motion-')) return 'vendor-motion';
             if (id.includes('@supabase')) return 'vendor-supabase';
