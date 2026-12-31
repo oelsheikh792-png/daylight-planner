@@ -274,6 +274,14 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
     };
     // Never assign a fabricated time if user left startTime empty or checked All-Day!
     const isAllDay = eventAllDay || !eventTime.trim();
+    if (!isAllDay && eventTime && eventEndTime && eventEndTime.trim() <= eventTime.trim()) {
+      window.alert(
+        isAr
+          ? 'وقت النهاية لازم يكون بعد وقت البداية.'
+          : 'End time must be after start time.'
+      );
+      return;
+    }
     const payload: CalendarEvent = {
       id: editingEventId ?? uid('evt'),
       date: eventModalDate,
@@ -578,7 +586,7 @@ export const WeekCalendarView: React.FC<WeekCalendarViewProps> = ({ vault, onUpd
                 const isSelected = wd.key === activeMobileDay;
                 const isTodayCell = wd.key === today;
                 const lbl = isAr
-                  ? DAY_NAMES_AR[wd.date.getDay()].slice(0, 4)
+                  ? DAY_NAMES_AR[wd.date.getDay()].replace(/^ال/, '')
                   : DAY_NAMES_EN[wd.date.getDay()];
                 const hasAllDay = getAllDayEvents(wd.key).length > 0;
                 return (

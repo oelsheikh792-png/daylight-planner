@@ -216,6 +216,14 @@ export const CoursesExamsView: React.FC<CoursesExamsViewProps> = ({
   const handleAddCourse = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cCode.trim() || !cTitle.trim()) return;
+    if (cStart && cEnd && cEnd <= cStart) {
+      window.alert(
+        document.documentElement.dir === 'rtl'
+          ? 'وقت النهاية لازم يكون بعد وقت البداية.'
+          : 'End time must be after start time.'
+      );
+      return;
+    }
     const item: CourseItem = {
       id: uid('crs'),
       code: cCode.trim().toUpperCase(),
@@ -249,6 +257,14 @@ export const CoursesExamsView: React.FC<CoursesExamsViewProps> = ({
   const handleAddSlotToCourse = (e: React.FormEvent) => {
     e.preventDefault();
     if (!slotCourseId) return;
+    if (sStart && sEnd && sEnd <= sStart) {
+      window.alert(
+        document.documentElement.dir === 'rtl'
+          ? 'وقت النهاية لازم يكون بعد وقت البداية.'
+          : 'End time must be after start time.'
+      );
+      return;
+    }
     const slot: CourseSlot = {
       id: uid('slt'),
       dayOfWeek: sDay,
@@ -271,6 +287,14 @@ export const CoursesExamsView: React.FC<CoursesExamsViewProps> = ({
   const handleAddExam = (e: React.FormEvent) => {
     e.preventDefault();
     if (!eTitle.trim()) return;
+    if (eStart && eEnd && eEnd <= eStart) {
+      window.alert(
+        document.documentElement.dir === 'rtl'
+          ? 'وقت النهاية لازم يكون بعد وقت البداية.'
+          : 'End time must be after start time.'
+      );
+      return;
+    }
     const topics = eTopicsText
       .split('\n')
       .map((s) => s.trim())

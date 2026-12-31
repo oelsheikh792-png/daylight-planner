@@ -367,6 +367,7 @@ test.describe('MY LIFE OS — Complete Multi-Viewport & Functional QA Suite', ()
     const storageAudit = await page.evaluate(() => {
       let hasPlainVault = false;
       let hasEncryptedEnvelope = false;
+      let snapsEncrypted = false;
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i) || '';
         const v = localStorage.getItem(k) || '';
@@ -374,10 +375,14 @@ test.describe('MY LIFE OS — Complete Multi-Viewport & Functional QA Suite', ()
         if (k.startsWith('daylight_profile_enc_') && v.includes('daylight-webcrypto-v1')) {
           hasEncryptedEnvelope = true;
         }
+        if (k.startsWith('daylight_profile_snaps_') && v.includes('daylight-webcrypto-v1')) {
+          snapsEncrypted = true;
+        }
       }
-      return { hasPlainVault, hasEncryptedEnvelope };
+      return { hasPlainVault, hasEncryptedEnvelope, snapsEncrypted };
     });
     expect(storageAudit.hasPlainVault).toBe(false);
     expect(storageAudit.hasEncryptedEnvelope).toBe(true);
+    expect(storageAudit.snapsEncrypted).toBe(true);
   });
 });

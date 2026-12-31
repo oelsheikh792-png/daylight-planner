@@ -103,8 +103,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
     [vault.exams]
   );
 
-  const upcoming = sortedAll.filter((e) => !e.completed);
-  const completedCount = sortedAll.length - upcoming.length;
+  const upcoming = sortedAll.filter((e) => !e.completed && e.date >= today);
+  const completedCount = sortedAll.filter((e) => e.completed).length;
   const nextExam = upcoming[0] ?? null;
   const nextCd = nextExam ? getCountdownParts(nextExam.date, nextExam.startTime, nowTs) : null;
 
@@ -114,7 +114,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
   const totalStudyHours = sortedAll.reduce((acc, e) => acc + (e.studyMinutes ?? 0), 0) / 60;
 
   const visibleExams = sortedAll.filter((e) => {
-    if (filter === 'upcoming') return !e.completed;
+    if (filter === 'upcoming') return !e.completed && e.date >= today;
     if (filter === 'done') return e.completed;
     return true;
   });
@@ -159,6 +159,14 @@ export const ExamsView: React.FC<ExamsViewProps> = ({ vault, onUpdate }) => {
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     if (!fTitle.trim()) return;
+    if (fStart && fEnd && fEnd <= fStart) {
+      window.alert(
+        document.documentElement.dir === 'rtl'
+          ? 'وقت النهاية لازم يكون بعد وقت البداية.'
+          : 'End time must be after start time.'
+      );
+      return;
+    }
     const rawLines = fTopics.split('\n').map((s) => s.trim()).filter(Boolean);
     const existingMap = new Map(editing?.topics.map((tp) => [tp.text, tp.done]) ?? []);
     const topics = rawLines.map((text) => ({

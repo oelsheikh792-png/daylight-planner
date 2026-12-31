@@ -55,6 +55,8 @@ interface SettingsVaultViewProps {
   onOpenProfiles?: () => void;
 }
 
+const isDesktop = typeof navigator !== 'undefined' && /Electron/i.test(navigator.userAgent);
+
 export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
   vault,
   authStatus,
@@ -440,26 +442,30 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
                 }
               />
             </label>
-            <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
-              <span>{t.settings.keepTray}</span>
-              <input
-                type="checkbox"
-                checked={vault.settings.keepRunningInTray}
-                onChange={(e) => onUpdate((prev) => ({ ...prev, settings: { ...prev.settings, keepRunningInTray: e.target.checked } }))}
-              />
-            </label>
-            <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
-              <span>{t.settings.launchStartup}</span>
-              <input
-                type="checkbox"
-                checked={vault.settings.launchAtStartup}
-                onChange={async (e) => {
-                  const val = e.target.checked;
-                  onUpdate((prev) => ({ ...prev, settings: { ...prev.settings, launchAtStartup: val } }));
-                  await window.daylight.app.setStartup(val);
-                }}
-              />
-            </label>
+            {isDesktop && (
+              <>
+                <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
+                  <span>{t.settings.keepTray}</span>
+                  <input
+                    type="checkbox"
+                    checked={vault.settings.keepRunningInTray}
+                    onChange={(e) => onUpdate((prev) => ({ ...prev, settings: { ...prev.settings, keepRunningInTray: e.target.checked } }))}
+                  />
+                </label>
+                <label className="flex items-center justify-between p-2 rounded-xl bg-[var(--surface-subtle)] cursor-pointer">
+                  <span>{t.settings.launchStartup}</span>
+                  <input
+                    type="checkbox"
+                    checked={vault.settings.launchAtStartup}
+                    onChange={async (e) => {
+                      const val = e.target.checked;
+                      onUpdate((prev) => ({ ...prev, settings: { ...prev.settings, launchAtStartup: val } }));
+                      await window.daylight.app.setStartup(val);
+                    }}
+                  />
+                </label>
+              </>
+            )}
             <div className="grid grid-cols-2 gap-2 pt-1">
               {([
                 ['prayers', 'Prayer times'],
@@ -490,14 +496,16 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
           </div>
 
           <div className="flex flex-wrap gap-2 pt-2">
-            <button
-              onClick={handleCreateShortcut}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5"
-              style={{ background: 'var(--accent)' }}
-            >
-              <AppWindow className="w-3.5 h-3.5" />
-              Create Desktop Shortcut
-            </button>
+            {isDesktop && (
+              <button
+                onClick={handleCreateShortcut}
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5"
+                style={{ background: 'var(--accent)' }}
+              >
+                <AppWindow className="w-3.5 h-3.5" />
+                Create Desktop Shortcut
+              </button>
+            )}
             <button
               onClick={() => window.daylight.app.testNotification()}
               className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-hover)]"
@@ -766,25 +774,27 @@ export const SettingsVaultView: React.FC<SettingsVaultViewProps> = ({
             )}
           </div>
 
-          <div className="glass-card p-4 space-y-1.5 text-xs">
-            <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
-              <GitBranch className="w-3.5 h-3.5" />
-              <span>{t.settings.gitSection}</span>
+          {isDesktop && (
+            <div className="glass-card p-4 space-y-1.5 text-xs">
+              <div className="flex items-center gap-1.5 font-bold uppercase tracking-wider" style={{ color: 'var(--ink-muted)' }}>
+                <GitBranch className="w-3.5 h-3.5" />
+                <span>{t.settings.gitSection}</span>
+              </div>
+              {repoInfo && (
+                <>
+                  <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                    Repo: <code className="break-all">{repoInfo.path}</code>
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                    Git initialized: <b>{repoInfo.isGitRepo ? 'Yes' : 'No'}</b>
+                  </div>
+                  <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                    Encrypted vault lives safely outside Git in AppData so your private data is never uploaded to GitHub.
+                  </div>
+                </>
+              )}
             </div>
-            {repoInfo && (
-              <>
-                <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Repo: <code className="break-all">{repoInfo.path}</code>
-                </div>
-                <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
-                  Git initialized: <b>{repoInfo.isGitRepo ? 'Yes' : 'No'}</b>
-                </div>
-                <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                  Encrypted vault lives safely outside Git in AppData so your private data is never uploaded to GitHub.
-                </div>
-              </>
-            )}
-          </div>
+          )}
         </div>
       </div>
 

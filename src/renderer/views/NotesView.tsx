@@ -116,7 +116,7 @@ export const NotesView: React.FC<NotesViewProps> = ({ vault, onUpdate }) => {
             {t.notes.title}
           </h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--ink-muted)' }}>
-            {t.notes.shortcutTip}
+            {/Electron/i.test(navigator.userAgent) ? t.notes.shortcutTip : ''}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

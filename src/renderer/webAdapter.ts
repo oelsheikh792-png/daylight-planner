@@ -55,7 +55,21 @@ const PROFILE_COLORS = [
 ];
 
 // In-memory unlocked cache for WebCrypto-protected browser profiles (cleared on lock/reload)
-const unlockedEncryptedCache = new Map<string, { passphrase: string; vault: VaultData }>();
+const unlockedEncryptedCache = new Map<
+  string,
+  { passphrase: string; vault: VaultData; snaps: LocalSnap[] }
+>();
+
+// Serialises encrypted writes so an older one can never overwrite a newer one.
+let encQueue: Promise<unknown> = Promise.resolve();
+function persistEncrypted(key: string, value: unknown, passphrase: string): Promise<void> {
+  const job = encQueue.then(async () => {
+    const env = await encryptJsonWebCrypto(value, passphrase);
+    localStorage.setItem(key, JSON.stringify(env));
+  });
+  encQueue = job.catch(() => {});
+  return job;
+}
 
 interface LocalSnap {
   meta: SnapshotMeta;
@@ -316,16 +330,9 @@ function writeProfileVault(profileId: string, v: VaultData): VaultData {
   if (meta?.encrypted) {
     const mem = unlockedEncryptedCache.get(profileId);
     if (mem) {
-      unlockedEncryptedCache.set(profileId, { passphrase: mem.passphrase, vault: next });
-      encryptJsonWebCrypto(next, mem.passphrase)
-        .then((env) => {
-          try {
-            localStorage.setItem(`${PROFILE_ENC_PREFIX}${profileId}`, JSON.stringify(env));
-            localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
-          } catch {
-            /* ignore */
-          }
-        })
+      unlockedEncryptedCache.set(profileId, { ...mem, vault: next });
+      persistEncrypted(`${PROFILE_ENC_PREFIX}${profileId}`, next, mem.passphrase)
+        .then(() => localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`))
         .catch(() => {});
     }
   } else {
@@ -354,10 +361,11 @@ export async function enableWebCryptoOnActiveProfile(passphrase: string): Promis
   const profileId = getActiveLocalProfileId();
   if (!profileId) throw new Error('Switch to a local profile first.');
   const current = readProfileVault(profileId);
-  const env = await encryptJsonWebCrypto(current, passphrase);
-  localStorage.setItem(`${PROFILE_ENC_PREFIX}${profileId}`, JSON.stringify(env));
+  const snaps = readProfileSnaps(profileId);
+  await persistEncrypted(`${PROFILE_ENC_PREFIX}${profileId}`, current, passphrase);
+  await persistEncrypted(`${PROFILE_SNAPS_PREFIX}${profileId}`, snaps, passphrase);
   localStorage.removeItem(`${PROFILE_VAULT_PREFIX}${profileId}`);
-  unlockedEncryptedCache.set(profileId, { passphrase, vault: current });
+  unlockedEncryptedCache.set(profileId, { passphrase, vault: current, snaps });
   const list = ensureMigratedProfilesIndex().map((p) =>
     p.id === profileId ? { ...p, encrypted: true } : p
   );
@@ -373,7 +381,20 @@ export async function unlockEncryptedLocalProfile(
   const env = JSON.parse(raw) as WebEncryptedEnvelope;
   const decrypted = await decryptJsonWebCrypto<VaultData>(env, passphrase);
   const normalized = normalizeVaultData(decrypted);
-  unlockedEncryptedCache.set(profileId, { passphrase, vault: normalized });
+  // Restore points: decrypt them, or encrypt ones left in plaintext by an older version.
+  let snaps: LocalSnap[] = [];
+  const snapsKey = `${PROFILE_SNAPS_PREFIX}${profileId}`;
+  const rawSnaps = localStorage.getItem(snapsKey);
+  if (rawSnaps) {
+    const parsed = JSON.parse(rawSnaps);
+    if (Array.isArray(parsed)) {
+      snaps = parsed as LocalSnap[];
+      await persistEncrypted(snapsKey, snaps, passphrase);
+    } else {
+      snaps = await decryptJsonWebCrypto<LocalSnap[]>(parsed as WebEncryptedEnvelope, passphrase);
+    }
+  }
+  unlockedEncryptedCache.set(profileId, { passphrase, vault: normalized, snaps });
   setActiveLocalProfileId(profileId);
   const list = ensureMigratedProfilesIndex();
   writeProfilesIndex(
@@ -383,9 +404,12 @@ export async function unlockEncryptedLocalProfile(
 }
 
 function readProfileSnaps(profileId: string): LocalSnap[] {
+  const mem = unlockedEncryptedCache.get(profileId);
+  if (mem) return mem.snaps;
   try {
     const raw = localStorage.getItem(`${PROFILE_SNAPS_PREFIX}${profileId}`);
-    if (raw) return JSON.parse(raw) as LocalSnap[];
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed)) return parsed as LocalSnap[];
   } catch {
     /* ignore */
   }
@@ -409,8 +433,14 @@ function saveProfileSnap(
     counts: computeCounts(data),
   };
   const next = [{ meta, data }, ...readProfileSnaps(profileId)].slice(0, 25);
+  const mem = unlockedEncryptedCache.get(profileId);
   try {
-    localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${profileId}`, JSON.stringify(next));
+    if (mem) {
+      mem.snaps = next;
+      persistEncrypted(`${PROFILE_SNAPS_PREFIX}${profileId}`, next, mem.passphrase).catch(() => {});
+    } else {
+      localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${profileId}`, JSON.stringify(next));
+    }
   } catch {
     /* ignore */
   }
@@ -1043,7 +1073,17 @@ export function installWebDemoAdapterIfNeeded(): void {
         const localProfileId = getActiveLocalProfileId();
         if (localProfileId) {
           const next = readProfileSnaps(localProfileId).filter((s) => s.meta.id !== id);
-          try { localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${localProfileId}`, JSON.stringify(next)); } catch { /* ignore */ }
+          const mem = unlockedEncryptedCache.get(localProfileId);
+          try {
+            if (mem) {
+              mem.snaps = next;
+              await persistEncrypted(`${PROFILE_SNAPS_PREFIX}${localProfileId}`, next, mem.passphrase);
+            } else {
+              localStorage.setItem(`${PROFILE_SNAPS_PREFIX}${localProfileId}`, JSON.stringify(next));
+            }
+          } catch {
+            /* ignore */
+          }
           return next.map((s) => s.meta);
         }
         const uidVal = await requireUserId();

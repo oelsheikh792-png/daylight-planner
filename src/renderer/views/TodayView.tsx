@@ -296,7 +296,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
     return Array.from({ length: 7 }, (_, i) => {
       const key = offsetDateKey(i - 6);
       const d = new Date(`${key}T00:00:00`);
-      const lbl = isAr ? DAY_NAMES_AR[d.getDay()].slice(0, 3) : DAY_NAMES_EN[d.getDay()].slice(0, 2);
+      const lbl = isAr ? DAY_NAMES_AR[d.getDay()].replace(/^ال/, '') : DAY_NAMES_EN[d.getDay()].slice(0, 2);
       return { key, lbl, hours: vault.sleepLogs[key]?.hours ?? 0, isToday: i === 6 };
     });
   }, [vault.sleepLogs, isAr]);

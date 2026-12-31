@@ -138,7 +138,7 @@ export const HealthView: React.FC<HealthViewProps> = ({ vault, onUpdate }) => {
         const ml = Math.max(0, vault.waterLogs[key] ?? 0);
         return {
           key,
-          lbl: isAr ? DAY_NAMES_AR[d.getDay()].slice(0, 3) : DAY_NAMES_EN[d.getDay()].slice(0, 2),
+          lbl: isAr ? DAY_NAMES_AR[d.getDay()].replace(/^ال/, '') : DAY_NAMES_EN[d.getDay()].slice(0, 2),
           ml,
           liters: Number((ml / 1000).toFixed(2)),
           isToday: i === 6,
@@ -159,7 +159,7 @@ export const HealthView: React.FC<HealthViewProps> = ({ vault, onUpdate }) => {
         const d = new Date(`${key}T00:00:00`);
         return {
           key,
-          lbl: isAr ? DAY_NAMES_AR[d.getDay()].slice(0, 3) : DAY_NAMES_EN[d.getDay()].slice(0, 2),
+          lbl: isAr ? DAY_NAMES_AR[d.getDay()].replace(/^ال/, '') : DAY_NAMES_EN[d.getDay()].slice(0, 2),
           hours: vault.sleepLogs[key]?.hours ?? 0,
           isToday: i === 6,
         };

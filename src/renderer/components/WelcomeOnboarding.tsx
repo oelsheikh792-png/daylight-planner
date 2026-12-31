@@ -114,7 +114,10 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
     setBusy(true);
     try {
       const demo = await enterDemoWorkspace();
-      onStartVault(demo);
+      onStartVault({
+        ...demo,
+        settings: { ...demo.settings, language: isAr ? 'ar' : 'en' },
+      });
     } finally {
       setBusy(false);
     }
@@ -255,6 +258,14 @@ export const WelcomeOnboarding: React.FC<WelcomeOnboardingProps> = ({
               >
                 {isAr ? 'فتح الملف المشفر' : 'Decrypt & Open Profile'}
               </button>
+              {error && (
+                <div
+                  role="alert"
+                  className="text-xs font-medium text-rose-300 bg-rose-500/15 rounded-xl px-3 py-2"
+                >
+                  {error}
+                </div>
+              )}
             </form>
           )}
 
